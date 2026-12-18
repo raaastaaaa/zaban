@@ -65,6 +65,7 @@ async function myProfile(force) { if (OP && !force) return OP; const s = await s
 
 /* ───── ورود و ثبت‌نام با کد تأیید ایمیل ───── */
 function loginSheet(after) {
+  if (guestStudy) return sheet('<div class="stack"><b>این بخش به حساب آنلاین نیاز دارد.</b><a class="btn" href="./#home">ورود با نام کاربری و رمز</a><button class="btn line" onclick="this.closest(\'.sheet-bg\').remove()">ادامه به‌عنوان مهمان</button></div>');
   const bg = sheet(`<div class="stack"><b style="font-size:18px">ورود به حساب آنلاین</b><span class="small muted">با حساب آنلاین، پیشرفتت در جدول رقابت همه دیده می‌شود، صفحهٔ اختصاصی و یوزرنیم داری و می‌توانی وارد انجمن شوی.</span>
   <div id="l1" class="stack"><label class="f">ایمیل<input id="em" class="in" dir="ltr" type="email" autocomplete="email" placeholder="you@gmail.com"></label><button class="btn" id="snd">فرستادن کد تأیید</button></div>
   <div id="l2" class="stack" hidden><span class="small">یک ایمیل به <b id="emv" class="en"></b> فرستاده شد (پوشهٔ اسپم را هم ببین). <b>روی لینک «Sign in» داخل ایمیل بزن</b> تا وارد شوی؛ اگر ایمیل کد ۶ رقمی داشت، آن را اینجا بنویس.</span><input id="cd" class="in" dir="ltr" inputmode="numeric" maxlength="8" placeholder="123456" style="font-size:22px;letter-spacing:6px;text-align:center"><button class="btn" id="vf">تأیید</button><button class="btn line sm" id="bk">ایمیل را اشتباه نوشتم</button></div>
@@ -75,7 +76,7 @@ function loginSheet(after) {
     const b = $('#snd', bg); b.disabled = true; b.textContent = 'در حال فرستادن…';
     const { error } = await sb().auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
     b.disabled = false; b.textContent = 'فرستادن کد تأیید';
-    if (error) return toast(/rate|limit|seconds/i.test(error.message) ? 'تعداد درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : 'خطا: ' + error.message, 5000);
+    if (error) return toast(/rate|limit|seconds/i.test(error.message) ? 'تعداد درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : authErrFa(error.message), 5000);
     $('#l1', bg).hidden = true; $('#l2', bg).hidden = false; $('#emv', bg).textContent = email; $('#cd', bg).focus();
   };
   $('#bk', bg).onclick = () => { $('#l2', bg).hidden = true; $('#l1', bg).hidden = false; };
@@ -266,7 +267,8 @@ routes.admin = async () => {
 
 /* ───── کارت حساب در صفحهٔ «من» ───── */
 async function meOnline() {
-  const box = $('#online-me'); if (!box) return; const p = await myProfile();
+  const box = $('#online-me'); if (!box) return;
+  if (guestStudy) { box.innerHTML = '<div class="card stack"><b>حالت مهمان</b>پیشرفتت فقط در این مرورگر ذخیره می‌شود.<a class="btn line" href="./#home">ورود به حساب کاربری</a></div>'; return; } const p = await myProfile();
   if (!p) { box.innerHTML = `<div class="card stack"><b>🌐 حساب آنلاین</b><span class="small muted">با ایمیل و کد تأیید وارد شو تا یوزرنیم و صفحهٔ اختصاصی داشته باشی، در رقابت همه باشی و وارد انجمن شوی.</span><button class="btn" id="lg">ورود / ثبت‌نام با ایمیل</button></div>`; $('#lg', box).onclick = () => loginSheet(() => routes.me()); return; }
   box.innerHTML = `<div class="card stack"><div class="row"><b class="grow">🌐 حساب آنلاین: <span class="en">@${esc(p.username)}</span></b>${p.is_admin ? '<a class="btn sm" href="#admin">پنل مدیر</a>' : ''}</div><div class="row"><a class="btn ghost sm" href="#u/${esc(p.username)}">صفحهٔ من</a><a class="btn ghost sm" href="#rooms">انجمن</a><a class="btn ghost sm" href="#dm">پیام‌ها</a><button class="btn ghost sm" id="pwb">🔑 رمز عبور</button><button class="btn line sm" id="lo">خروج از حساب</button></div></div>`;
   box.insertAdjacentHTML('beforeend', `<div class="card stack"><b>☁️ پشتیبان ابری</b><span class="small muted">همهٔ پیشرفت، جعبهٔ لایتنر، کتاب‌ها و حافظهٔ معلم روی سرور ذخیره می‌شود تا روی هر گوشی یا کامپیوتری با همین حساب برگردد. آخرین پشتیبان: ${lsGet('zd:lastBackup:' + G.active, 0) ? lastSeenFa(lsGet('zd:lastBackup:' + G.active, 0)) : 'هنوز نه'}</span><label class="row small"><input type="checkbox" id="ab"${lsGet('zd:autoBackup:' + G.active, true) ? ' checked' : ''}> پشتیبان‌گیری خودکار (هر ۳۰ دقیقه)</label><div class="row"><button class="btn ghost sm" id="bk1">ذخیرهٔ الان</button><button class="btn ghost sm" id="rs1">بازگرداندن از سرور</button></div><div id="rsc"></div></div>`);
@@ -331,7 +333,7 @@ async function unreadCount() { const p = await myProfile(); if (!p) return 0; co
 
 
 /* ───── ثبت‌نام و ورود با نام کاربری و رمز ───── */
-const authErrFa = m => /already registered|already exists/i.test(m) ? 'با این ایمیل قبلاً حساب ساخته شده؛ از برگهٔ «ورود» وارد شو.' : /rate|seconds|limit/i.test(m) ? 'درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : /invalid login|credentials/i.test(m) ? 'نام کاربری یا رمز درست نیست.' : /not confirmed/i.test(m) ? 'ایمیلت هنوز تأیید نشده؛ روی لینک داخل ایمیل بزن (پوشهٔ اسپم را هم ببین).' : /password/i.test(m) ? 'رمز قابل قبول نیست؛ رمز قوی‌تر (حداقل ۸ حرف) بنویس.' : 'خطا: ' + m;
+const authErrFa = m => /failed to fetch|networkerror|load failed/i.test(m) ? 'اتصال به سرور حساب‌ها برقرار نشد. می‌توانی با «ورود مهمان» تمرین کنی.' : /already registered|already exists/i.test(m) ? 'با این ایمیل قبلاً حساب ساخته شده؛ از برگهٔ «ورود» وارد شو.' : /rate|seconds|limit/i.test(m) ? 'درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : /invalid login|credentials/i.test(m) ? 'نام کاربری یا رمز درست نیست.' : /not confirmed/i.test(m) ? 'ایمیلت هنوز تأیید نشده؛ روی لینک داخل ایمیل بزن (پوشهٔ اسپم را هم ببین).' : /password/i.test(m) ? 'رمز قابل قبول نیست؛ رمز قوی‌تر (حداقل ۸ حرف) بنویس.' : 'خطا: ' + m;
 async function authSignUp({ name, un, email, pw, avatar }) {
   if (!window.supabase) { toast('اتصال آنلاین در دسترس نیست.'); return; }
   const tmp = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
@@ -369,6 +371,7 @@ async function authSignIn(id, pw) {
     const { data: bk } = await sb().from('backups').select('updated_at').eq('user_id', p.id).maybeSingle();
     if (bk && window.cloudRestore) { await cloudRestore(); } else { lsSet('zd:bkOk:' + G.active, true); router(); }
     toast('خوش برگشتی @' + p.username + ' 🎉'); syncNow();
+    return true;
   } else { router(); loginSheet(); }
 }
 async function forgotPassword(id) {
@@ -384,6 +387,7 @@ function newPasswordSheet() {
 
 /* ───── پیوستن به رقابت با یک کلیک (بدون ایمیل؛ ورود ناشناس Supabase) ───── */
 async function joinCompetition() {
+  if (guestStudy) return loginSheet();
   const c = sb(); if (!c) return toast('اتصال آنلاین در دسترس نیست.');
   const bg = sheet(`<div class="stack"><b style="font-size:18px">🏆 پیوستن به رقابت</b><span class="small muted">یک نام کاربری انتخاب کن؛ همین! بقیه پیشرفت تو را در جدول می‌بینند (سطح، درس‌ها، واژه‌ها، زمان مطالعه).</span>
     <label class="f">نام کاربری (حروف انگلیسی کوچک، عدد و _)<input id="un" class="in" dir="ltr" maxlength="20" value="${esc((me().name || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20))}" placeholder="rasta_eng"></label><span class="tiny muted" id="unh"></span>

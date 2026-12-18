@@ -18,8 +18,11 @@ const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new D
 const addDays = (s, n) => isoDay(new Date(parseDay(s).getTime() + n * DAY));
 const hashStr = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 
-function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
-function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('حافظهٔ دستگاه پر است؛ از بخش «من» پشتیبان بگیر و تصاویر را پاک کن.'); } }
+const guestStudy = new URLSearchParams(location.search).get('guest') === '1' && !/access_token|type=recovery|[?&]code=/.test(location.hash + location.search);
+const studyKey = k => guestStudy ? 'rasta-guest:' + k : k;
+function leaveGuest() { location.replace(location.pathname + '#home'); }
+function lsGet(k, d) { try { const v = localStorage.getItem(studyKey(k)); return v ? JSON.parse(v) : d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(studyKey(k), JSON.stringify(v)); } catch (e) { toast('حافظهٔ دستگاه پر است؛ از بخش «من» پشتیبان بگیر و تصاویر را پاک کن.'); } }
 
 /* IndexedDB کوچک برای فایل‌ها (صدای درس، تصویر دلخواه) */
 const idb = (() => {
@@ -663,9 +666,10 @@ let routeGen = 0;
 function router() {
   if (/access_token|error_description|[?&]code=/.test(location.hash + location.search) && window.handleAuthRedirect) { if (!G.active && G.users[0]) loadUser(G.users[0].id); return handleAuthRedirect(); }
   if (!window.BGP?.on) stopSpeak(); window.scrollTo(0, 0); view().onclick = null; $('nav.bottom').hidden = false; $$('.sheet-bg').forEach(x => x.remove()); document.body.classList.toggle('session', /^#(cards|quiz|exam|guide)\b/.test(location.hash));
+  if (guestStudy && !G.users.length) addUser('مهمان', '🙂');
   if (!G.users.length || !G.active || !G.users.some(u => u.id === G.active)) { if (!G.users.length) return viewWelcome(); loadUser(G.users[0].id); }
   if (!U) loadUser(G.active);
-  if (!U.online && !window.TEST_MODE && !/access_token|type=recovery/.test(location.hash)) return viewWelcome('in', true); // بدون حساب نمی‌شود وارد برنامه شد
+  if (!guestStudy && !U.online && !window.TEST_MODE && !/access_token|type=recovery/.test(location.hash)) return viewWelcome('in', true); // بدون حساب نمی‌شود وارد برنامه شد
   routeGen++; const [r, ...args] = (location.hash.slice(1) || 'home').split('/');
   window._enCtx = ['unit', 'lesson', 'cards', 'quiz', 'exam', 'teach', 'talk', 'dialog', 'practice', 'sleep', 'myradio', 'grammar', 'gclass', 'verbs', 'path', 'course'].includes(r);
   if (['unit', 'lesson', 'cards', 'quiz', 'teach', 'talk', 'dialog', 'exam', 'practice', 'sleep', 'myradio'].includes(r) && args[0]) { const gu = unitById(decodeURIComponent(args[0])); if (!gu) { location.hash = 'home'; return; } if (gu.idx < 1000 && !isOpen(gu)) { toast(`این درس هنوز قفل است؛ اول درس قبلی را با نمرهٔ ${faNum(G.settings.passScore)} قبول شو.`); location.hash = 'home'; return; } }
@@ -701,18 +705,18 @@ function viewIntro(i = 0) {
   $('#nx').onclick = () => i < INTRO.length - 1 ? viewIntro(i + 1) : end(); $('#sk') && ($('#sk').onclick = end);
 }
 function viewWelcome(tab = 'in', returning = false) {
-  if (!G.users.length && !lsGet('zd:introSeen', 0)) return viewIntro(0);
+
   if (returning) window._wReturning = true;
   $('#top').innerHTML = ''; $('nav.bottom').hidden = true;
   const up = tab === 'up';
   view().innerHTML = `<div class="auth">
   <div class="hero2"><img class="logo" src="icon-192.png" alt=""><div style="font-weight:800;font-size:15px;opacity:.9">آموزش زبان رستا</div><h2>انگلیسی را مثل یک گفتگوی واقعی یاد بگیر</h2>
   <span style="opacity:.85">معلم هوشمندی که با تو فارسی حرف می‌زند و قدم‌به‌قدم تا مکالمهٔ روان همراهت است.</span><button class="btn line sm" id="tourb" style="align-self:flex-start">امکانات برنامه را ببین ›</button></div>
-  <div class="form"><div class="tabs"><button data-t="in" class="${up ? '' : 'on'}">ورود</button><button data-t="up" class="${up ? 'on' : ''}">ثبت‌نام</button></div>
+  <div class="form"><a class="btn wide" href="?guest=1#home" style="text-decoration:none">ورود مهمان</a><span class="small muted" style="text-align:center">بدون ایمیل و رمز وارد شو. پیشرفتت فقط در همین مرورگر می‌ماند.</span><div class="tabs"><button data-t="in" class="${up ? '' : 'on'}">ورود</button><button data-t="up" class="${up ? 'on' : ''}">ثبت‌نام</button></div>
   ${up ? `<label class="f">نام<input id="nm" class="in" placeholder="مثلاً رستا" maxlength="24" autocomplete="given-name"></label>
   <label class="f">نام کاربری (حروف انگلیسی کوچک، عدد و _)<input id="un" class="in" dir="ltr" maxlength="20" autocomplete="username" placeholder="rasta_eng"></label><span class="tiny muted" id="unh"></span>
   <label class="f">ایمیل (برای تأیید حساب)<input id="em" class="in" dir="ltr" type="email" autocomplete="email" placeholder="you@gmail.com"></label>` :
-  `<label class="f">نام کاربری یا ایمیل<input id="un" class="in" dir="ltr" autocomplete="username" placeholder="rasta_eng"></label>`}
+  `<label class="f">نام کاربری یا ایمیل حساب<input id="un" class="in" dir="ltr" autocomplete="username" placeholder="rasta_eng"></label>`}
   <label class="f">رمز عبور${up ? ' (حداقل ۸ حرف)' : ''}<span class="row" style="flex-wrap:nowrap;gap:6px"><input id="pw" class="in grow" dir="ltr" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"><button type="button" class="icon-btn" id="eye" aria-label="نمایش رمز" title="نمایش رمز">👁</button></span></label>
   <label class="row small" style="gap:6px"><input type="checkbox" id="rem" ${lsGet('zd:remember', true) ? 'checked' : ''}> مرا به خاطر بسپار (نام کاربری ذخیره شود و ورودم بماند)</label>
   ${up ? `<div class="small muted">تصویر پروفایل</div><div class="row" id="av">${AVATARS.map((a, i) => `<button class="icon-btn${i ? '' : ' on'}" data-a="${a}" style="font-size:20px">${a}</button>`).join('')}</div>` : ''}
@@ -728,10 +732,7 @@ function viewWelcome(tab = 'in', returning = false) {
   $$('.form input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && i.type !== 'checkbox') { e.preventDefault(); $('#go').click(); } }));
   let av = AVATARS[0]; $$('#av button').forEach(b => b.onclick = () => { $$('#av button').forEach(x => x.classList.remove('on')); b.classList.add('on'); av = b.dataset.a; });
   const code = () => { const c = $('#cd').value.trim(); if (!c) return true; try { useCode(c); toast('هوش مصنوعی وصل شد ✓'); return true; } catch { toast('کد اتصال درست نیست؛ دوباره کپی کن.'); return false; } };
-  const enter = (n, a, h = 'guide') => { addUser(n, a); $('nav.bottom').hidden = false; go(h); router(); };
-  $('#go2').hidden = !window.TEST_MODE; // ورود بدون حساب ممنوع
-  if (window._wReturning && G.users.length) { $('#go2').textContent = `ادامه با ${me()?.name || 'همین دستگاه'} بدون ورود`; $('#go2').onclick = () => { window._wReturning = false; $('nav.bottom').hidden = false; go('home'); router(); }; }
-  else $('#go2').onclick = () => { if (!code()) return; enter('کاربر', AVATARS[0], 'guide'); };
+  $('#go2').remove();
   $('#ml') && ($('#ml').onclick = () => { if (!code()) return; if (!G.users.length) addUser('کاربر', AVATARS[0]); else if (!U) loadUser(G.active || G.users[0].id); window.loginSheet && loginSheet(p => { if (p?.display_name) { me().name = p.display_name; if (p.avatar) me().avatar = p.avatar; saveG('users'); } $('nav.bottom').hidden = false; go('home'); router(); }); });
   $('#fg') && ($('#fg').onclick = () => window.forgotPassword && forgotPassword($('#un').value.trim()));
   $('#go').onclick = async () => {
@@ -746,8 +747,8 @@ function viewWelcome(tab = 'in', returning = false) {
       if (r === 'taken') return $('#unh').textContent = 'این نام کاربری گرفته شده؛ یکی دیگر بنویس.';
     } else {
       const id = $('#un').value.trim(); if (!id || !pw) return toast('نام کاربری و رمز را بنویس.'); if (!code()) return;
-      if ($('#rem').checked) lsSet('zd:lastUser', id); else lsSet('zd:lastUser', ''); savePw(id, pw);
-      b.disabled = true; b.textContent = 'در حال ورود…'; await authSignIn(id, pw); b.disabled = false; b.textContent = 'ورود';
+      if ($('#rem').checked) lsSet('zd:lastUser', id); else lsSet('zd:lastUser', '');
+      b.disabled = true; b.textContent = 'در حال ورود…'; try { if (await authSignIn(id, pw)) savePw(id, pw); } catch { toast('ورود کامل نشد. اتصال به سرور را بررسی کن.', 6000); } finally { b.disabled = false; b.textContent = 'ورود'; }
     }
   };
 }
@@ -762,7 +763,7 @@ routes.users = () => {
   $('#ph').onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const m = Math.min(img.width, img.height); c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160); me().photo = c.toDataURL('image/jpeg', 0.82); saveG('users'); routes.users(); toast('عکس پروفایل ذخیره شد.'); }; img.src = URL.createObjectURL(f); };
   $('#phx') && ($('#phx').onclick = () => { delete me().photo; saveG('users'); routes.users(); });
   $('#ren').onclick = () => { me().name = $('#rn').value.trim() || me().name; saveG('users'); routes.users(); };
-  $('#del').onclick = () => { $('#delc').innerHTML = `<div class="notice row"><span class="grow">مطمئنی؟ پیشرفت ${esc(me().name)} برای همیشه پاک می‌شود.</span><button class="btn bad sm" id="yes">بله، حذف کن</button></div>`; $('#yes').onclick = () => { localStorage.removeItem('zd:u:' + G.active); G.users = G.users.filter(u => u.id !== G.active); saveG('users'); G.active = G.users[0]?.id || null; saveG('active'); U = null; if (G.active) loadUser(G.active); go('home'); router(); }; };
+  $('#del').onclick = () => { $('#delc').innerHTML = `<div class="notice row"><span class="grow">مطمئنی؟ پیشرفت ${esc(me().name)} برای همیشه پاک می‌شود.</span><button class="btn bad sm" id="yes">بله، حذف کن</button></div>`; $('#yes').onclick = () => { localStorage.removeItem(studyKey('zd:u:' + G.active)); G.users = G.users.filter(u => u.id !== G.active); saveG('users'); G.active = G.users[0]?.id || null; saveG('active'); U = null; if (G.active) loadUser(G.active); go('home'); router(); }; };
 };
 
 /* ───────── صفحهٔ اول ───────── */
@@ -804,7 +805,7 @@ routes.course = id => {
   $('.lrow.current')?.scrollIntoView({ block: 'center' });
 };
 routes.home = () => {
-  if (!lsGet('zd:tourDone:' + G.active, false) && !window.TEST_MODE) return go('guide');
+  if (!guestStudy && !lsGet('zd:tourDone:' + G.active, false) && !window.TEST_MODE) return go('guide');
   setTop('زبان رستا');
   if (U.plan) { try { const md = missedDays(); if (md && U.plan.lastCatch !== isoDay()) { catchUpPlan(); U.plan.lastCatch = isoDay(); U.plan.missedNote = md; saveU(); } } catch (e) { console.warn(e); } }
   const cur = currentUnit(); const due = dueIds().length; const p = paceInfo(); const tp = todayPlan(); const L = U.log[isoDay()] || { xp: 0, min: 0 };
@@ -1597,7 +1598,7 @@ const TOOLS = {
 };
 
 /* ───────── من: آمار، حافظه، اشتباه‌ها ───────── */
-document.addEventListener('click', async e => { if (!e.target.closest('#logout')) return; if (!confirm('از حسابت خارج می‌شوی. پیشرفتت روی سرور محفوظ است. ادامه می‌دهی؟')) return; try { await sb().auth.signOut(); } catch { } try { OP = null; } catch { } if (U) { delete U.online; saveU(); } location.hash = ''; router(); });
+document.addEventListener('click', async e => { if (!e.target.closest('#logout')) return; if (guestStudy) return leaveGuest(); if (!confirm('از حسابت خارج می‌شوی. پیشرفتت روی سرور محفوظ است. ادامه می‌دهی؟')) return; try { await sb().auth.signOut(); } catch { } try { OP = null; } catch { } if (U) { delete U.online; saveU(); } location.hash = ''; router(); });
 routes.me = () => {
   setTop('من'); const p = paceInfo(); const last = [...Array(14)].map((_, i) => addDays(isoDay(), -13 + i)); const mx = Math.max(10, ...last.map(d => U.log[d]?.min || 0));
   view().innerHTML = `<div class="stack">
@@ -1606,7 +1607,7 @@ routes.me = () => {
   <div><div class="small muted">دقیقه‌های مطالعه در ۱۴ روز اخیر</div><div style="display:flex;align-items:flex-end;gap:4px;height:70px">${last.map(d => `<div title="${jLabel(d)}: ${Math.round(U.log[d]?.min || 0)}" style="flex:1;background:${d === isoDay() ? 'var(--mark)' : 'var(--accent)'};opacity:${U.log[d]?.min ? 1 : .2};height:${Math.max(4, (U.log[d]?.min || 0) / mx * 100)}%;border-radius:4px 4px 0 0"></div>`).join('')}</div></div>
   <button class="btn ghost" id="coach">نظر معلم دربارهٔ پیشرفتم</button><div id="co"></div></div>
   <div class="grid2"><a class="btn ghost" href="#dm">💬 پیام خصوصی</a><a class="btn ghost" href="#rooms">🗣️ انجمن زبان‌آموزان</a></div>
-  <button class="btn bad wide" id="logout">🚪 خروج از حساب</button>
+  <button class="btn bad wide" id="logout">${guestStudy ? 'خروج از حالت مهمان' : '🚪 خروج از حساب'}</button>
   ${(() => { const b = aiBudget(); return `<div class="card stack" style="gap:8px"><div class="row" style="justify-content:space-between"><b>اعتبار هوش مصنوعی</b>${b.unlimited ? '<span class="pill ok">مدیر · نامحدود</span>' : `<span class="pill acc">${faNum(Math.max(0, Math.round(b.left / (b.daily + b.bank || 1) * 100)))}٪ مانده</span>`}</div>
   ${b.unlimited ? `<span class="small muted">مصرف امروز حدود ${b.spent.toFixed(3)} دلار</span>` : `<div class="bar"><i style="width:${Math.min(100, Math.round(b.spent / (b.daily + b.bank || 1) * 100))}%"></i></div><span class="small muted">سهم روزانه ${b.daily} دلار · مصرف امروز ${b.spent.toFixed(3)} دلار · ذخیره از روزهای قبل ${b.bank.toFixed(2)} دلار</span><span class="tiny muted">هر روز که کمتر استفاده کنی، باقی‌مانده برای روزهای بعد ذخیره می‌شود (تا سقف ۳۰ روز).</span>`}</div>`; })()}
   ${isAdminHere() ? '<a class="card row" href="#admin" style="text-decoration:none;color:inherit;flex-wrap:nowrap"><span style="font-size:26px">🛠</span><div class="grow"><b>پنل مدیریت</b><div class="small muted">کاربران، مصرف هوش مصنوعی، زمان مطالعه، پیام به کاربران و مدیریت انجمن</div></div><span>›</span></a>' : ''}
