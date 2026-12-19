@@ -29,8 +29,43 @@ const idb = (() => {
   let dbp;
   const db = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('zd', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
   const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('kv', mode); const q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
-  return { get: k => tx('readonly', s => s.get(k)).catch(() => null), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => null), del: k => tx('readwrite', s => s.delete(k)).catch(() => null) };
+  const retireSpeech = () => tx('readwrite', store => {
+    const req = store.openKeyCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return;
+      if (/^(a3|edge|dlg|unitwav|chapwav|dars):/.test(c.key)) store.delete(c.key);
+      c.continue();
+    };
+  });
+  return { retireSpeech, get: k => tx('readonly', s => s.get(k)).catch(() => null), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => null), del: k => tx('readwrite', s => s.delete(k)).catch(() => null) };
 })();
+
+
+// Retire only old generated speech. Never touch personal unitaudio: recordings or progress.
+async function retireGeneratedSpeech() {
+  const marker = 'zd:retiredSpeech101';
+  if (localStorage.getItem(marker)) return;
+  await idb.retireSpeech();
+  if (window.caches) {
+    const root = new URL('./', location.href);
+    const names = (await caches.keys()).filter(k => k === 'zd-media' || /^zd-v\d+$/.test(k));
+    for (const name of names) {
+      const cache = await caches.open(name);
+      const old = (await cache.keys()).filter(req => {
+        const url = new URL(req.url);
+        if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return false;
+        return /^(audio\/(en|fa|de|zh|ar|tr|abc|story|teach)|audio_dars\/en)\/.+\.mp3$/i.test(url.pathname.slice(root.pathname.length));
+      });
+      for (let i=0; i<old.length; i+=32) await Promise.all(old.slice(i,i+32).map(r => cache.delete(r)));
+    }
+  }
+  for (const k of Object.keys(localStorage)) {
+    if (/^(rasta-guest:)?zd:(enpack|darsPos|voiceDl):/.test(k)) localStorage.removeItem(k);
+  }
+  localStorage.setItem(marker,'1');
+}
+retireGeneratedSpeech().catch(() => {}); // Retry next visit if storage was unavailable.
 
 /* ───────── تاریخ شمسی (با Intl، بدون کتابخانه) ───────── */
 const jFmt = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -372,7 +407,7 @@ function pcmToWav(b64, rate = 24000) {
 }
 const EMO = { cheerful: 'cheerful and warm', calm: 'calm and gentle', excited: 'excited and energetic', encouraging: 'encouraging and supportive', empathetic: 'kind and empathetic', proud: 'proud and happy', surprised: 'playfully surprised', serious: 'clear and serious' };
 const TTS_INFLIGHT = new Map(); // درخواست تکراری برای یک متن، یک بار ساخته می‌شود
-function cloudTTS(engine, text, lang, emotion) { const k = [engine, lang, emotion, G.settings.accent, text].join('|'); if (TTS_INFLIGHT.has(k)) return TTS_INFLIGHT.get(k); const p = cloudTTS0(engine, text, lang, emotion).finally(() => setTimeout(() => TTS_INFLIGHT.delete(k), 50)); TTS_INFLIGHT.set(k, p); return p; }
+function cloudTTS(engine, text, lang, emotion) { const k = [engine, lang, emotion, G.settings.accent, text].join('|'); if (TTS_INFLIGHT.has(k)) return TTS_INFLIGHT.get(k); const p = cloudTTS0(engine, text, lang, emotion).finally(() => setTimeout(() => TTS_INFLIGHT.delete(k), 30000)); TTS_INFLIGHT.set(k, p); return p; }
 const ttsFix = (t, lang) => { let s = String(t || '').replace(/رستا/g, 'رَستا'); // تلفظ درست نام: رَستا (نه رِستا)
   if (lang === 'fa' || tl() === 'en') s = s.replace(/تخت[ ‌]?خواب/g, 'تَختِ خاب').replace(/خوا/g, 'خا'); // «واو معدوله»: خواب = خاب، خواهر = خاهر
   return s; };
@@ -385,9 +420,8 @@ async function cloudTTS0(engine, text, lang, emotion) {
     : lang === 'fa'
     ? `Say the following in a ${EMO[emotion] || 'warm'} voice, like a friendly Iranian teacher speaking natural, fluent Tehrani Persian; pronounce any English words with a clear ${acc} accent`
     : `Say the following in a clear, natural ${acc} English accent, with a ${EMO[emotion] || 'friendly'} tone, at a learner-friendly pace`;
-  const key = 'a3:' + hashStr([tl() !== 'en' ? tl() + '-' + tlDia()[2] : '', engine, G.settings.geminiVoice, G.settings.openaiVoice, acc, lang, emotion, text].join('|'));
-  let blob = await idb.get(key);
-  if (!blob) {
+  let blob;
+  {
     budgetGuard();
     if (engine === 'gemini') {
       const c = { key: gemKey() }; if (!c.key) throw new Error('NOKEY');
@@ -400,31 +434,12 @@ async function cloudTTS0(engine, text, lang, emotion) {
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.message || r.status);
       blob = await r.blob();
     }
-    idb.set(key, blob); trackAI('voice', text.length, text.length * (engine === 'openai' ? 0.000015 : 0.00002));
+    trackAI('voice', text.length, text.length * (engine === 'openai' ? 0.000015 : 0.00002));
   }
   return blob;
 }
-/* بستهٔ صدای انگلیسی ازپیش‌ساخته (آمریکایی و بریتانیایی) — رایگان، سریع و آفلاین */
-const EN_PACK = {};
-async function enPackIdx(acc) { if (!EN_PACK[acc]) EN_PACK[acc] = fetch(`audio/en/${acc}/index.json`).then(r => r.json()).then(j => ({ j, all: new Set(Object.values(j).flat()) })).catch(() => (delete EN_PACK[acc], null)); return EN_PACK[acc]; }
-const FA_PACK = {};
-async function faPackUrl(text) { const acc = G.settings.accent === 'UK' ? 'UK' : 'US'; if (!FA_PACK[acc]) FA_PACK[acc] = fetch(`audio/fa/${acc}/index.json`).then(r => r.json()).then(j => new Set(Object.values(j).flat())).catch(() => (delete FA_PACK[acc], null)); const ix = await FA_PACK[acc]; const h = hashStr((text || '').trim()); return ix?.has(h) ? `audio/fa/${acc}/${h}.mp3` : null; }
-const PACKS = {}; // صدای آفلاین هر زبان/لهجه (Microsoft neural؛ از قبل ساخته‌شده)
-async function packUrl(text) { const dir = (typeof OFFLINE_DIR !== 'undefined') && OFFLINE_DIR[tlDia()[2]]; if (!dir) return null;
-  if (!PACKS[dir]) PACKS[dir] = fetch(`audio/${dir}/index.json`).then(r => r.json()).then(j => new Set(Object.values(j).flat())).catch(() => (delete PACKS[dir], null));
-  const ix = await PACKS[dir]; if (!ix) return null; const h = hashStr(arCore(text)); return ix.has(h) ? `audio/${dir}/${h}.mp3` : null; }
-const arPackUrl = packUrl;
 const arCore = t => String(t || '').split(/\s+[=—–-]\s+|\s*\(/)[0].trim();
-async function enPackUrl(text) { const acc = G.settings.accent === 'UK' ? 'UK' : 'US'; const ix = await enPackIdx(acc); if (!ix) return null; for (const t of [(text || '').trim(), (text || '').replace(/\s*\([^)]*\)/g, '').trim()]) { const h = hashStr(t); if (ix.all.has(h)) return `audio/en/${acc}/${h}.mp3`; } return null; }
 function playUrl(url, tok) { return new Promise(res => { if (tok !== speakToken) return res(); const done = () => { if (blobRes === done) blobRes = null; res(); }; blobRes = done; player.src = url; player.playbackRate = 1; player.onended = player.onerror = done; player.play().catch(done); }); }
-async function downloadEnPack(unitId, btn) {
-  const out = {}; for (const acc of ['US', 'UK']) { const ix = await enPackIdx(acc); out[acc] = (ix?.j[unitId] || []).map(h => `audio/en/${acc}/${h}.mp3`); }
-  for (const acc of ['US', 'UK']) { const j = await fetch(`audio/fa/${acc}/index.json`).then(r => r.json()).catch(() => ({})); out[acc].push(...(j[unitId] || []).map(h => `audio/fa/${acc}/${h}.mp3`)); }
-  const all = [...out.US, ...out.UK]; if (!all.length) return toast('برای این درس هنوز بستهٔ صدا ساخته نشده.');
-  const c = await caches.open('zd-media'); let i = 0;
-  for (const u of all) { if (!(await c.match(u))) { try { const r = await fetch(u); if (r.ok) await c.put(u, r); } catch { toast('اینترنت قطع شد؛ دوباره بزن تا ادامه بدهد.'); return; } } i++; if (btn) btn.textContent = `⬇ در حال دانلود… ${faNum(Math.round(i / all.length * 100))}٪`; }
-  lsSet('zd:enpack:' + unitId, 1); if (btn) btn.textContent = '✓ صدای انگلیسی این درس (آمریکایی + بریتانیایی) آفلاین ذخیره شد'; toast('حالا بدون اینترنت هم همهٔ واژه‌ها و جمله‌ها پخش می‌شوند.');
-}
 function playBlob(blob, tok) {
   return new Promise(res => { if (tok !== speakToken) return res(); const url = URL.createObjectURL(blob); const done = () => { if (blobRes === done) blobRes = null; URL.revokeObjectURL(url); res(); }; blobRes = done; player.src = url; player.playbackRate = 1; player.onended = player.onerror = done; player.play().catch(done); });
 }
@@ -433,14 +448,10 @@ async function say(text, lang = 'en', emotion = 'cheerful', btn) {
   if (!text) return; haltAudio(); const tok = ++speakToken; btn?.classList.add('on'); try { Spatial.wake(); } catch { }
   const engine = lang === 'fa' ? G.settings.voiceFa : G.settings.voiceEn;
   try {
-    // صدای فارسی: همه‌جا یک صدای واحد (Gemini)؛ بستهٔ آفلاین فقط وقتی اینترنت یا کلید نیست
     const T = window._enCtx ? 'en' : tl(); // صفحه‌های دورهٔ انگلیسی همیشه با صدای انگلیسی (حتی اگر زبان دیگری انتخاب شده باشد)
-    if (lang === 'fa' && engine !== 'browser' && navigator.onLine) { try { await playBlob(await cloudTTS(engine, text, lang, emotion), tok); return; } catch (e) { if (e.message !== 'NOKEY') console.warn(e); } }
-    if (T === 'en') { const f = lang === 'en' ? await enPackUrl(text) : await faPackUrl(text); if (f) { await playUrl(f, tok); return; } }
-    if (T !== 'en' && lang === 'en') { const f = await packUrl(text); if (f) { await playUrl(f, tok); return; } }
     if (T !== 'en' && lang === 'en') { try { await playBlob(await cloudTTS(G.settings.voiceFa === 'browser' ? 'gemini' : G.settings.voiceFa, text, tl(), emotion), tok); return; } catch (e) { } await browserSay(text, tlDia()[2]); return; }
     if (engine !== 'browser') { try { await playBlob(await cloudTTS(engine, text, lang, emotion), tok); return; } catch (e) { if (e.message !== 'NOKEY') console.warn(e); } }
-    if (lang === 'en' && T === 'en' && typeof edgeTTS === 'function' && navigator.onLine) { try { await playBlob(await edgeTTS(text, edgeVoice(G.settings.accent === 'UK' ? 'en-GB' : 'en-US')), tok); return; } catch { } } // همان صدای بستهٔ آفلاین
+    if (lang === 'en' && T === 'en' && typeof edgeTTS === 'function' && navigator.onLine) { try { await playBlob(await edgeTTS(text, edgeVoice(G.settings.accent === 'UK' ? 'en-GB' : 'en-US')), tok); return; } catch { } }
     if (lang === 'en') { await browserSay(text, 'en'); return; }
     // فارسی با صدای مرورگر: بخش‌های انگلیسی با صدای انگلیسی
     const parts = text.split(/([A-Za-z][A-Za-z0-9'’,.!?\- ]*[A-Za-z0-9.!?])/).filter(s => s.trim());
@@ -711,6 +722,7 @@ function viewWelcome(tab = 'in') {
   <div class="hero2"><img class="logo" src="icon-192.png" alt=""><div style="font-weight:800;font-size:15px;opacity:.9">آموزش زبان رستا</div><h2>انگلیسی را مثل یک گفتگوی واقعی یاد بگیر</h2>
   <span style="opacity:.85">معلم هوشمندی که با تو فارسی حرف می‌زند و قدم‌به‌قدم تا مکالمهٔ روان همراهت است.</span><button class="btn line sm" id="tourb" style="align-self:flex-start">امکانات برنامه را ببین ›</button></div>
   <div class="form">
+  <a href="class-01.html" class="btn wide" style="text-decoration:none">پخش کلاس اول انگلیسی · سلام و آشنایی</a>
   <a id="guest-login" class="btn wide" href="?guest=1#home" style="text-decoration:none">ورود مهمان</a>
   <span class="small muted" style="text-align:center">بدون ایمیل و رمز وارد شو. پیشرفتت فقط در همین مرورگر می‌ماند.</span><div class="tabs"><button data-t="in" class="${up ? '' : 'on'}">ورود</button><button data-t="up" class="${up ? 'on' : ''}">ثبت‌نام</button></div>
   ${up ? `<label class="f">نام<input id="nm" class="in" placeholder="مثلاً رستا" maxlength="24" autocomplete="given-name"></label>
@@ -722,8 +734,8 @@ function viewWelcome(tab = 'in') {
   ${up ? `<div class="small muted">تصویر پروفایل</div><div class="row" id="av">${AVATARS.map((a, i) => `<button class="icon-btn${i ? '' : ' on'}" data-a="${a}" style="font-size:20px">${a}</button>`).join('')}</div>` : ''}
   <details><summary class="small">کد اتصال هوش مصنوعی دارم</summary><input id="cd" class="in" dir="ltr" placeholder="ZD1…" style="margin-top:6px"><span class="tiny muted">کد را از مدیر برنامه بگیر و اینجا بچسبان.</span></details>
   <button class="btn wide" id="go">${up ? 'ساخت حساب' : 'ورود'}</button>
-  ${up ? '' : '<div class="row small" style="justify-content:space-between"><a href="javascript:void 0" id="fg">رمز را فراموش کرده‌ام</a><a href="javascript:void 0" id="ml">ورود با لینک ایمیل</a></div>'}
-  <span class="tiny muted" style="text-align:center">${up ? 'بعد از ساخت حساب، یک ایمیل تأیید می‌آید؛ روی لینکش بزن تا حسابت فعال شود.' : 'حساب نداری؟ از برگهٔ «ثبت‌نام» بساز.'}</span></div></div>`;
+  ${up ? '' : '<div class="row small" style="justify-content:space-between"><a href="javascript:void 0" id="fg">رمز را فراموش کرده‌ام</a><a href="javascript:void 0" id="ml">ورود با ایمیل یا کد</a></div>'}
+  <span class="tiny muted" style="text-align:center">${up ? 'بعد از ثبت‌نام، لینک تأیید یا کد داخل ایمیل را استفاده کن.' : 'حساب نداری؟ از برگهٔ «ثبت‌نام» بساز.'}</span></div></div>`;
   $$('.tabs button').forEach(b => b.onclick = () => viewWelcome(b.dataset.t)); $('#tourb').onclick = () => viewIntro(0);
   $('#eye').onclick = () => { const i = $('#pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#eye').textContent = show ? '🙈' : '👁'; $('#eye').title = show ? 'پنهان کردن رمز' : 'نمایش رمز'; };
   if (!up && lsGet('zd:remember', true) && lsGet('zd:lastUser', '')) $('#un').value = lsGet('zd:lastUser', '');
@@ -740,8 +752,8 @@ function viewWelcome(tab = 'in') {
       const n = $('#nm').value.trim(), un = $('#un').value.trim().toLowerCase(), em = $('#em').value.trim().toLowerCase();
       if (!n) return toast('نامت را بنویس.'); if (!/^[a-z0-9_]{3,20}$/.test(un)) return $('#unh').textContent = 'نام کاربری: فقط حروف انگلیسی کوچک، عدد و _ ؛ ۳ تا ۲۰ حرف.';
       if (!/^\S+@\S+\.\S+$/.test(em)) return toast('ایمیلت را درست بنویس.'); if (pw.length < 8) return toast('رمز عبور باید حداقل ۸ حرف باشد.'); if (!code()) return;
-      if ($('#rem').checked) lsSet('zd:lastUser', un); savePw(un, pw);
-      b.disabled = true; b.textContent = 'در حال ساخت حساب…'; const r = await authSignUp({ name: n, un, email: em, pw, avatar: av }); b.disabled = false; b.textContent = 'ساخت حساب';
+      if ($('#rem').checked) lsSet('zd:lastUser', un);
+      b.disabled = true; b.textContent = 'در حال ساخت حساب…'; let r; try { r = await authSignUp({ name: n, un, email: em, pw, avatar: av }); } catch { toast('ارتباط با سرور برقرار نشد. ارسال ایمیل تأیید نشده است.', 6500); } finally { b.disabled=false; b.textContent='ساخت حساب'; }
       if (r === 'taken') return $('#unh').textContent = 'این نام کاربری گرفته شده؛ یکی دیگر بنویس.';
     } else {
       const id = $('#un').value.trim(); if (!id || !pw) return toast('نام کاربری و رمز را بنویس.'); if (!code()) return;
@@ -886,7 +898,7 @@ routes.unit = (id, sub) => {
   <ul class="small" style="margin:0;padding-inline-start:18px;line-height:2"><li>${faNum(unitWords(u).length || 20)}+ واژه، فعل و عبارت دربارهٔ «${esc(u.fa)}» با تصویر و تلفظ</li><li><b>گرامر:</b> ${bidi(u.gram || '—')}</li><li><b>در پایان می‌توانی:</b> ${bidi(u.talk || '—')}</li><li>یک مکالمهٔ واقعی این موقعیت، شنیدن و تکرار، و صحبت با معلم</li></ul>
   <span class="tiny muted">قبولی: نمرهٔ ${faNum(G.settings.passScore)} در آزمون پایانی؛ بعد درس بعدی باز می‌شود.</span>
   <div id="why">${G.cache['why:' + u.id] ? `<div class="notice soft small">${esc(G.cache['why:' + u.id])}</div>` : `<button class="btn ghost sm" id="whyb">این درس به چه دردم می‌خورد؟</button>`}</div>
-  <div id="ua"></div><div class="stack" id="ub"><div class="row" style="gap:6px"><a class="btn ghost sm" href="#sleep/${u.id}">🌙 مرور قبل از خواب (سه‌بعدی)</a><a class="btn ghost sm" href="#myradio/${u.id}">📻 رادیوی این درس</a></div><button class="btn ghost sm wide" id="dlv">⬇ دانلود صدای انگلیسی این درس برای آفلاین (🇺🇸 آمریکایی + 🇬🇧 بریتانیایی)</button><button class="btn ghost sm wide" id="mkaudio">🎧 صوت کامل درس (واژه‌ها + مکالمه) برای گوش دادن آفلاین و دانلود</button></div></div>
+  <div id="ua"></div><div class="stack" id="ub"><div class="row" style="gap:6px"><a class="btn ghost sm" href="#sleep/${u.id}">🌙 مرور قبل از خواب (سه‌بعدی)</a><a class="btn ghost sm" href="#myradio/${u.id}">📻 رادیوی این درس</a></div></div></div>
   ${!words.length ? `<div class="notice">لغات این سرفصل هنوز ساخته نشده. با یک دکمه هوش مصنوعی همهٔ واژه‌ها و افعال کاربردی‌اش را می‌سازد.</div>` : ''}
   <ul class="steps">${STEPS.map((s, i) => `<li><a class="step${st.steps[s.k] || (s.k === 'exam' && st.mastered) ? ' done' : ''}" href="#${s.k === 'words' ? 'unit/' + u.id + '/w' : s.k + '/' + u.id}"><span class="n">${st.steps[s.k] || (s.k === 'exam' && st.mastered) ? '✓' : faNum(i + 1)}</span><span class="grow"><b>${s.ic} ${s.fa}</b><br><span class="small muted">${s.d}</span></span></a></li>`).join('')}</ul>
   <div class="grid2"><a class="btn ghost" href="#grammar">📐 گرامر کامل</a><a class="btn ghost" href="#verbs">🔁 افعال کاربردی</a><a class="btn ghost" href="#practice/${u.id}">✍️ تمرین‌ها (آفلاین و هوشمند)</a><a class="btn ghost" href="#theater">🎬 داستان صوتی با این واژه‌ها</a></div>
@@ -900,9 +912,6 @@ routes.unit = (id, sub) => {
   $('#tlive').onclick = () => teachThis(u.track === 'ws' ? { ws: u.id } : { unit: u.id, focus: 'words' }, `واژه‌های «${u.fa}»`);
   $('#whyb') && ($('#whyb').onclick = async () => { if (needAI($('#why'))) return; $('#why').innerHTML = loading(); try { const r = await ai({ system: 'You are a motivating Persian-speaking English teacher.', messages: [{ role: 'user', content: `${learnerContext(u)}\n\nIn Persian, in 3 short sentences, tell this learner why the unit "${u.en}" (grammar: ${u.gram}) is useful for their real real life and how it moves them toward fluent speaking. JSON {"why":"..."}` }] }); G.cache['why:' + u.id] = r.why; saveG('cache'); $('#why').innerHTML = `<div class="notice soft small">${esc(r.why)}</div>`; say(r.why, 'fa', 'encouraging'); } catch (e) { aiErr(e); $('#why').innerHTML = ''; } });
   $('#more').onclick = () => expandWords(u);
-  idb.get('unitwav:' + u.id).then(b => { if (b) audioBox($('#ub'), b, 'zaban-' + u.id); });
-  $('#dlv') && (lsGet('zd:enpack:' + u.id, 0) && ($('#dlv').textContent = '✓ صدای انگلیسی این درس آفلاین ذخیره شده'), $('#dlv').onclick = () => downloadEnPack(u.id, $('#dlv')));
-  $('#mkaudio') && ($('#mkaudio').onclick = async () => { if (!unitWords(u).length) return toast('اول لغات این درس را بساز.'); const box = $('#ub'); try { const b = await buildAudio('unitwav:' + u.id, unitAudioChunks(u), (i, n) => box.innerHTML = loading(`در حال ساخت صوت درس… ${faNum(i + 1)} از ${faNum(n)}`)); audioBox(box, b, 'zaban-' + u.id); } catch (e) { box.innerHTML = ''; aiErr(e); } });
   $('#playall').onclick = async e => { for (const w of words) { if (!(await say(w.w, 'en', 'calm'))) break; await sleep(350); } };
   idb.get('unitaudio:' + u.id).then(b => { $('#ua').innerHTML = `${b ? `<audio controls src="${URL.createObjectURL(b)}" style="width:100%"></audio>` : ''}<label class="btn line sm" style="margin-top:6px">${b ? 'جایگزینی' : 'افزودن'} فایل صوتی دلخواه برای این درس<input type="file" accept="audio/*" hidden id="uaf"></label>`; $('#uaf').onchange = async e => { const f = e.target.files[0]; if (f) { await idb.set('unitaudio:' + u.id, f); routes.unit(id, 'steps'); } }; });
   if (sub === 'w') { markStep(u, 'words'); setTimeout(() => $('#wl')?.scrollIntoView({ behavior: 'smooth' }), 100); }
@@ -1481,8 +1490,8 @@ routes.tools = () => {
       en && ['#verbs', '🔁', 'افعال کاربردی', 'فعل‌های پرکاربرد با سه شکل فعل، معنی، مثال و آزمون.']]],
     ['🎧 شنیدن', [
       ['#listen', '📻', 'رادیو، خبر و استودیوی شنیداری', 'رادیوی زنده، خبر امروز به زبان ساده، و برنامهٔ شنیداری در سطح خودت (۵ تا ۴۵ دقیقه).'],
-      ['#dars', '👩‍🏫', 'درس با معلم (صوتی)', 'هر درس یک کلاس خصوصی کامل: توضیح فارسی، موقعیت‌های رسمی و خودمانی، مکالمه و ترجمه، تکرار؛ فقط گوش بده، حتی قبل از خواب.'],
-      ['#story', '🎧', 'داستان صوتی هر درس', 'داستان کوتاه با واژه‌های همان درس؛ صدای بومی آفلاین، متن، ترجمه و سؤال.'],
+      ['#dars', '👩‍🏫', 'کلاس زندهٔ هر درس', 'با مثال شروع کن، جواب بده و براساس جوابت تمرین کن.'],
+      ['#story', '🎧', 'داستان صوتی هر درس', 'داستان کوتاه با واژه‌های همان درس؛ خواندن جمله‌ها، متن، ترجمه و سؤال.'],
       ['#tool/story', '📖', 'داستان با واژه‌های ضعیفم', 'داستانی کوتاه با همان واژه‌هایی که در فلش‌کارت یادت نمی‌ماند.']]],
     ['📐 گرامر و تمرین', [
       en && ['#grammar', '📐', 'گرامر کامل', 'همهٔ زمان‌ها و مباحث با توضیح فارسی، مثال صوتی و تمرین.'],
@@ -1632,8 +1641,8 @@ routes.guide = () => {
     ['👋', `سلام ${me().name}! خوش اومدی`, 'در چند صفحهٔ کوتاه همهٔ امکانات «آموزش زبان رستا» را نشانت می‌دهم. آخرش هدفت را (حتی با صدا) می‌گویی و برنامه‌ات چیده می‌شود.', '#home'],
     ['🎯', 'هدفت را بگو؛ برنامه با ما', 'فقط بگو تا کی می‌خواهی به چه سطحی برسی، در چه موضوع‌هایی (مثلاً ترید، خرید، سفر) و روزی چقدر وقت داری؛ با تایپ یا با صدا. برنامه بررسی می‌کند شدنی است یا نه، وقت روزانه را حساب می‌کند و کار هر روز را روی تقویم می‌چیند. تو فقط هر روز طبق برنامه جلو برو.', '#plan'],
     ['📈', 'نمودار پیشرفت', 'هر روز می‌بینی چه چیزهایی یاد گرفته‌ای، چقدر تا سطح بعد مانده، کجای برنامه هستی و اگر عقب افتادی، برنامه خودش جبرانی می‌چیند و خبرت می‌کند.', '#progress'],
-    ['📖', 'درس‌ها مثل کتاب (همه باز)', 'هیچ درسی قفل نیست. ۴۳ درس انگلیسی از مقدماتی تا متوسط و ۳۹ مبحث گرامر، هر درس با بخش‌های جدا: مکالمه، متن، گرامر، واژه‌ها، همهٔ عبارت‌ها از رسمی تا عامیانه، تمرین و آزمون. ترجمه، تلفظ نیتیو به خط فارسی و صدای آمریکایی یا بریتانیایی، همه آفلاین.', '#path'],
-    ['🌐', 'کدام زبان؟', 'در صفحهٔ اول زبانت را انتخاب می‌کنی: انگلیسی (آمریکایی/بریتانیایی)، عربی (عمانی/خلیجی، فصحی، مصری، شامی، عراقی)، آلمانی، ترکی استانبولی یا چینی. همهٔ امکانات — معلم زنده، دوره، کتاب‌های صوتی، شنیداری، دیکشنری — با همان زبان کار می‌کنند. دورهٔ عربی ۴۰ درس از پایه تا پیشرفته (A0 تا C1) است و همه‌اش آفلاین با صدای عمانی.', '#home'],
+    ['📖', 'درس‌ها مثل کتاب (همه باز)', 'هیچ درسی قفل نیست. ۴۳ درس انگلیسی از مقدماتی تا متوسط و ۳۹ مبحث گرامر، هر درس با بخش‌های جدا: مکالمه، متن، گرامر، واژه‌ها، همهٔ عبارت‌ها از رسمی تا عامیانه، تمرین و آزمون. ترجمه، تلفظ نیتیو به خط فارسی و صدای آمریکایی یا بریتانیایی.', '#path'],
+    ['🌐', 'کدام زبان؟', 'در صفحهٔ اول زبانت را انتخاب می‌کنی: انگلیسی (آمریکایی/بریتانیایی)، عربی (عمانی/خلیجی، فصحی، مصری، شامی، عراقی)، آلمانی، ترکی استانبولی یا چینی. همهٔ امکانات — معلم زنده، دوره، کتاب‌های صوتی، شنیداری، دیکشنری — با همان زبان کار می‌کنند. دورهٔ عربی ۴۰ درس از پایه تا پیشرفته (A0 تا C1) است.', '#home'],
     ['📞', 'کلاس زنده با معلم', 'مثل تماس تلفنی با یک معلم خصوصی که فارسی توضیح می‌دهد: اول کل درس را کامل و با مثال درس می‌دهد، بعد تمرین و پرسش و پاسخ. سه راه: «بدون فیلترشکن» (داخل ایران)، «زنده» (هم‌زمان و بی‌مکث، با فیلترشکن یا خارج از ایران) و ChatGPT. غلط‌های نوشتاری‌ات را با خط قرمز تصحیح می‌کند.', '#live/lesson'],
     ['🧭', 'طراحی کلاس به سلیقهٔ خودت', 'برای هر بخش کلاس (واژه‌ها، افعال، جمله‌ها، گرامر، مکالمه، تمرین، کوییز) زمان تعیین می‌کنی و می‌گویی تعاملی باشد یا فقط گوش بدهی. قالب‌های آماده هم هست: ۲۰ دقیقه، ۶۰ دقیقه، ۹۰ دقیقهٔ عمیق، فقط مکالمه.', '#live/lesson'],
     ['✨', 'هر چه بخواهی یاد بگیری', 'توی کلاس زنده بنویس یا بگو «مصاحبهٔ کاری»، «کلمات ترید»، «فرق since و for»… برنامه یک درس کامل طراحی می‌کند (همهٔ واژه‌ها، افعال، جمله‌ها، اصطلاحات محاوره‌ای، گرامر، مکالمه) و معلم همان را درس می‌دهد. از صفحهٔ واژه‌ها و افعال هم دکمهٔ «معلم زنده یادم بده» هست.', '#live/lesson'],

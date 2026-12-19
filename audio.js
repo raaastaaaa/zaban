@@ -69,13 +69,11 @@ async function ttsDialog(lines, voices, opts = {}) {
   const names = Object.keys(voices).slice(0, 2); const L = opts.lang || 'English';
   const text = lines.map(l => `${names.includes(l.who) ? l.who : names[0]}: ${l.t}`).join('\n');
   const style = `TTS the following ${L} conversation between ${names.join(' and ')}. Natural, warm, expressive radio-host delivery, ${opts.speed === 'slow' ? 'speaking slowly and very clearly for language learners' : opts.speed === 'native' ? 'at natural native speed' : 'at a calm, clear, learner-friendly pace'}; short natural pauses between turns.`;
-  const key = 'dlg:' + hashStr(style + text + JSON.stringify(voices));
-  const hit = await idb.get(key).catch(() => null); if (hit) return hit;
   const d = await gemFetch(['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'], 'generateContent', { contents: [{ parts: [{ text: `${style}\n\n${text}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { multiSpeakerVoiceConfig: { speakerVoiceConfigs: names.map(n => ({ speaker: n, voiceConfig: { prebuiltVoiceConfig: { voiceName: voices[n] } } })) } } } }, gemKey());
   const part = d.candidates?.[0]?.content?.parts?.find(p => p.inlineData); if (!part) throw new Error('tts');
   const m = /rate=(\d+)/.exec(part.inlineData.mimeType || ''); const blob = pcmToWav(part.inlineData.data, m ? +m[1] : 24000);
-  idb.set(key, blob).catch(() => { }); return blob;
+  return blob;
 }
 
 /* ───── صدای طبیعی رایگان (Microsoft neural) از راه سرور برنامه — بدون سهمیه، یکنواخت ───── */
@@ -84,12 +82,11 @@ const edgeVoice = (loc, male) => (EDGE_VOICES[loc] || EDGE_VOICES['en-US'])[male
 const targetLoc = () => tl() === 'en' ? (G.settings.accent === 'UK' ? 'en-GB' : 'en-US') : tlDia()[2];
 let EDGE_DOWN = 0;
 async function edgeTTS(text, voice, rate) {
-  const key = 'edge:' + hashStr(voice + '|' + (rate || '') + '|' + text); const hit = await idb.get(key).catch(() => null); if (hit) return hit;
   if (Date.now() < EDGE_DOWN) throw new Error('edge-down');
   const c = typeof sb === 'function' ? sb() : null; const t = c && (await c.auth.getSession()).data.session?.access_token; if (!t) throw new Error('NOLOGIN');
   const r = await fetch(`${SB_URL}/functions/v1/live?tts=1&jwt=${encodeURIComponent(t)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice, rate }) });
   if (!r.ok) { if (r.status === 404) EDGE_DOWN = Date.now() + 10 * 60000; throw new Error('edge ' + r.status); }
-  const blob = await r.blob(); idb.set(key, blob).catch(() => { }); return blob;
+  const blob = await r.blob(); return blob;
 }
 /* اگر صدای Gemini (سهمیهٔ روزانه) تمام شد، به‌جای صدای رباتیِ مرورگر از صدای طبیعی Microsoft استفاده شود */
 /* متن فارسیِ معلم که جملهٔ انگلیسی/آلمانی/ترکی دارد: هر تکه با صدای درست خودش (فارسی با معلم، خارجی با گویندهٔ بومی) */

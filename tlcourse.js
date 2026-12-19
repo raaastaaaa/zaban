@@ -134,7 +134,7 @@ routes.aru = async (id, sec) => {
   mp.onclick = () => { if (mp.textContent === '⏸') { run++; stopSpeak(); mp.textContent = '▶'; return; } playAll(); };
   v.onclick = e => {
     const p = e.target.closest('[data-play]'); if (p) { run++; mp.textContent = '▶'; return say(p.dataset.play, 'en', 'calm', p); }
-    const dz = e.target.closest('[data-dia]'); if (dz) { U.tlv = U.tlv || {}; U.tlv[tl()] = dz.dataset.dia; saveU(); PACKS && Object.keys(PACKS).forEach(x => delete PACKS[x]); return routes.aru(id, sec); }
+    const dz = e.target.closest('[data-dia]'); if (dz) { U.tlv = U.tlv || {}; U.tlv[tl()] = dz.dataset.dia; saveU(); return routes.aru(id, sec); }
     const b = e.target.closest('[data-b]'); if (!b) return; const k = b.dataset.b; $('.bk-menu')?.remove();
     if (k === 'menu') return go('tlc/' + A[1]);
     if (k === 'words') return go('aru/' + id + '/words');
@@ -145,7 +145,6 @@ routes.aru = async (id, sec) => {
     if (k === 'playsec') { if (!$$('.bk-line', v).length) return toast('یکی از بخش‌ها را باز کن تا پشت‌سرهم پخش شود.'); return playAll(); }
     if (k === 'tr') { const on = !bookTr(); lsSet('zd:bookTr', on); bk.classList.toggle('tr', on); $$('[data-b="tr"]', v).forEach(x => x.classList.toggle('on', on)); return; }
     if (k === 'live') { U.cIdx = U.cIdx || {}; U.cIdx[tl()] = i; saveU(); return teachThis({ custom: `${tl()}:${A[0]}:${tlDia()[2]}` }, P.title_fa || A[2]); }
-    if (k === 'dl') return tlDownload(A, b);
   };
   const tlAudioSheet = () => { const bg = sheet(`<div class="stack"><b>🎧 صوت درس</b>${diaSeg()}
     <button class="btn" data-b="live">👩‍🏫 آموزش کامل درس به فارسی با معلم زنده</button>
@@ -153,29 +152,21 @@ routes.aru = async (id, sec) => {
     ${has.words ? `<button class="btn ghost" id="pw">▶ پخش همهٔ واژه‌ها</button>` : ''}
     ${sec ? `<button class="btn ghost" id="ps">▶ پخش همین بخش</button>` : ''}
     <a class="btn ghost" href="#story/${esc(id)}">🎧 داستان صوتی این درس</a>
-    <button class="btn line" id="dl">⬇ دانلود همهٔ صداهای این درس برای آفلاین</button></div>`);
+    </div>`);
     const jump = s2 => { bg.remove(); if (sec === s2) return playAll(); go('aru/' + id + '/' + s2); setTimeout(() => $('#mp')?.click(), 1200); };
     bg.addEventListener('click', ev => { const t = ev.target; if (t === bg || t.closest('a')) return bg.remove();
-      if (t.closest('[data-dia]')) { U.tlv = U.tlv || {}; U.tlv[tl()] = t.closest('[data-dia]').dataset.dia; saveU(); Object.keys(PACKS).forEach(x => delete PACKS[x]); bg.remove(); return routes.aru(id, sec); }
+      if (t.closest('[data-dia]')) { U.tlv = U.tlv || {}; U.tlv[tl()] = t.closest('[data-dia]').dataset.dia; saveU(); bg.remove(); return routes.aru(id, sec); }
       if (t.closest('[data-b="live"]')) { bg.remove(); U.cIdx = U.cIdx || {}; U.cIdx[tl()] = i; saveU(); return teachThis({ custom: `${tl()}:${A[0]}:${tlDia()[2]}` }, P.title_fa || A[2]); }
       if (t.id === 'pc') return jump('conv'); if (t.id === 'pw') return jump('words'); if (t.id === 'ps') { bg.remove(); return playAll(); }
-      if (t.id === 'dl') return tlDownload(A, t); }); };
+    }); };
   const tlMoreMenu = () => { const m = document.createElement('div'); m.className = 'bk-menu'; m.setAttribute('role', 'menu');
-    const items = [['live', '📞 کلاس زنده با معلم (صوتی)'], ['dl', '⬇ دانلود همهٔ فایل‌های صوتی درس'], ['audio', '▶ پخش صوتی درس'], ['#story/' + id, '🎧 داستان صوتی'], ['#dict', '🔍 جستجو در دیکشنری'], ['note', '📝 یادداشت‌ها و نشانه‌ها'], ['#wb/' + id, '📘 کتاب تمرین'], ['#flash', '🃏 فلش‌کارت'], ['#leitner', '🗃️ جعبهٔ لایتنر'], ['#settings', '⚙️ تنظیمات']];
+    const items = [['live', '📞 کلاس زنده با معلم (صوتی)'], ['audio', '▶ پخش صوتی درس'], ['#story/' + id, '🎧 داستان صوتی'], ['#dict', '🔍 جستجو در دیکشنری'], ['note', '📝 یادداشت‌ها و نشانه‌ها'], ['#wb/' + id, '📘 کتاب تمرین'], ['#flash', '🃏 فلش‌کارت'], ['#leitner', '🗃️ جعبهٔ لایتنر'], ['#settings', '⚙️ تنظیمات']];
     m.innerHTML = items.map(([k, t]) => k[0] === '#' ? `<a href="${k}" role="menuitem">${t}</a>` : `<button data-b="${k}" role="menuitem">${t}</button>`).join('');
     v.appendChild(m); const close = ev => { if (!ev.target.closest('[data-b="more"]') && !m.contains(ev.target)) { m.remove(); document.removeEventListener('click', close, true); } }; setTimeout(() => document.addEventListener('click', close, true)); };
   if (sec === 'words' || sec === 'verbs') fcPickBar(v, sec); document.body.classList.toggle('nopron', !lsGet('zd:showPron', true)); tlFillPron(v); tlFillTr(v, P.title_fa || A[2]);
   $('#ardone', v) && ($('#ardone', v).onclick = () => { (U.arDone = U.arDone || {})[A[0]] = isoDay(); U.cIdx = U.cIdx || {}; U.cIdx[tl()] = Math.min(all.length - 1, i + 1); addXP(20); saveU(); toast('آفرین! برو سراغ درس بعد 🎉'); all[i + 1] ? go('aru/' + all[i + 1][0]) : go('arc'); });
   addEventListener('hashchange', () => { run++; }, { once: true });
 };
-async function tlDownload(A, b) {
-  const dir = OFFLINE_DIR[tlDia()[2]]; const ix = dir ? await fetch(`audio/${dir}/index.json`).then(r => r.json()).catch(() => null) : null; const L = ix?.[A[0]] || [];
-  const st = []; try { const S = await storyGet(A[0]); if (S) S.lines.forEach((_, n) => st.push(`audio/story/${storyAudioDir()}/${A[0]}/${n}.mp3`)); } catch { }
-  const urls = [...L.map(h => `audio/${dir}/${h}.mp3`), ...st]; if (!urls.length) return toast('صدای آفلاین این درس هنوز آماده نیست.');
-  const c = await caches.open('zd-media'); let n = 0; const lab = b.querySelector('small') || b;
-  for (const u of urls) { if (!(await c.match(u))) { try { const r = await fetch(u); if (r.ok) await c.put(u, r); } catch { return toast('اینترنت قطع شد؛ دوباره بزن.'); } } lab.textContent = `${faNum(++n)}/${faNum(urls.length)}`; }
-  lab.textContent = '✓ آفلاین'; toast('صدای این درس (و داستانش) آفلاین ذخیره شد ✓');
-}
 
 /* ───── تقویم و برنامهٔ مطالعه — برای هر زبان جدا (عربی، آلمانی، ترکی، چینی) ───── */
 const tlPlanGet = () => (U.tplan || {})[tl() + ':' + tlDia()[2]] || null;

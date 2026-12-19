@@ -143,7 +143,7 @@ const COURSES = { ar: AR_UNITS, de: DE_UNITS, tr: TR_UNITS, zh: ZH_UNITS };
 const curUnits = () => COURSES[tl()] || [];
 const curIdx = () => Math.max(0, Math.min(curUnits().length - 1, +((U.cIdx || {})[tl()] ?? (tl() === 'ar' ? U.arIdx : 0) ?? 0) || 0));
 
-/* ───── صفحه‌های دورهٔ عربی (مثل کتاب): فهرست درس‌ها و صفحهٔ هر درس با صدای آفلاین عمانی ───── */
+/* ───── صفحه‌های دورهٔ عربی (مثل کتاب): فهرست درس‌ها و صفحهٔ هر درس با کلاس زنده ───── */
 const arPlanGet = async A => { const pid = `${tl()}:${A[0]}:${tlDia()[2]}`; const P0 = (U.customPlans || {})[pid]; if (P0) return P0;
   if (OFFLINE_DIR[tlDia()[2]]) { try { const r = await fetch(`lessons/${OFFLINE_DIR[tlDia()[2]]}/${A[0]}.json`); if (r.ok) { const P = { ...(await r.json()), want: A[2], d: isoDay(), offline: 1 }; (U.customPlans = U.customPlans || {})[pid] = P; saveU(); return P; } } catch { } }
   return null; };
@@ -162,7 +162,7 @@ routes.aru = async id => {
   const sec = (t, arr) => arr?.length ? `<div class="card stack"><b>${t}</b>${arr.map(row).join('')}</div>` : '';
   v.innerHTML = `<div class="stack">
   <div class="card stack"><b>درس ${faNum(i + 1)} · سطح ${A[1]} · ${esc(P.title_fa || A[2])}</b><span class="small">${esc(P.goal || '')}</span><span class="small muted">${esc(P.intro || '')}</span>
-    <button class="btn wide tlive-btn" id="arlive">🎓 معلم زنده این درس را کامل درس بدهد</button><a class="btn line sm" href="#story/${esc(A[0])}">🎧 داستان صوتی این درس</a><a class="btn line sm" href="#wb/${esc(A[0])}">📘 کتاب تمرین این درس</a><button class="btn line sm" id="ardl">⬇ دانلود صدای آفلاین این درس</button></div>
+    <button class="btn wide tlive-btn" id="arlive">🎓 معلم زنده این درس را کامل درس بدهد</button><a class="btn line sm" href="#story/${esc(A[0])}">🎧 داستان صوتی این درس</a><a class="btn line sm" href="#wb/${esc(A[0])}">📘 کتاب تمرین این درس</a></div>
   ${(P.bank || []).map(g => sec('📚 ' + esc(g.g), g.items)).join('')}
   ${sec('🔤 افعال کاربردی', P.verbs)}${sec('💬 جمله‌های آماده', P.sentences)}${sec('😎 اصطلاحات محاوره‌ای', P.colloquial)}${sec('🎭 مکالمهٔ نمونه', (P.dialogue || []).map(l => String(l).replace(/^\s*[AB]\s*[:：]\s*/, '')))}
   ${P.grammar?.point ? `<div class="card stack"><b>📐 گرامر: ${esc(P.grammar.point)}</b><span class="small">${esc(P.grammar.rule || '')}</span>${(P.grammar.examples || []).map(row).join('')}</div>` : ''}
@@ -171,7 +171,5 @@ routes.aru = async id => {
   v.onclick = e => { const b = e.target.closest('[data-ar]'); if (b) say(b.dataset.ar, 'en', 'calm', b); };
   $('#arlive').onclick = () => { U.cIdx = U.cIdx || {}; U.cIdx[tl()] = i; saveU(); teachThis({ custom: `${tl()}:${A[0]}:${tlDia()[2]}` }, P.title_fa || A[2]); };
   $('#ardone').onclick = () => { (U.arDone = U.arDone || {})[A[0]] = isoDay(); U.cIdx = U.cIdx || {}; U.cIdx[tl()] = Math.min(curUnits().length - 1, i + 1); addXP(20); saveU(); toast('آفرین! درس بعد باز شد 🎉'); go('arc'); };
-  $('#ardl').onclick = async () => { const b = $('#ardl'); const dir = OFFLINE_DIR[tlDia()[2]]; const ix = dir ? await fetch(`audio/${dir}/index.json`).then(r => r.json()).catch(() => null) : null; const L = ix?.[A[0]] || []; if (!L.length) return toast('صدای آفلاین این درس هنوز آماده نیست.');
-    const c = await caches.open('zd-media'); let n = 0; for (const h of L) { const u = `audio/${dir}/${h}.mp3`; if (!(await c.match(u))) { try { const r = await fetch(u); if (r.ok) await c.put(u, r); } catch { return toast('اینترنت قطع شد؛ دوباره بزن.'); } } b.textContent = `⬇ ${faNum(++n)}/${faNum(L.length)}`; } b.textContent = '✓ صدای این درس آفلاین ذخیره شد'; };
 };
 const _pathR = routes.path; routes.path = () => { if (tl() !== 'en') return routes.arc(); return _pathR(); };

@@ -1,5 +1,5 @@
 /* زبان رستا — الفبا از صفر برای آلمانی، ترکی استانبولی و چینی
-   هر حرف: شکل، صدا به خط فارسی، یک واژهٔ نمونه با معنی، صدای بومی آفلاین (Microsoft Neural، همان صدای درس‌ها)
+   هر حرف: شکل، صدا به خط فارسی، یک واژهٔ نمونه با معنی، تلفظ هنگام تمرین
    بعد: تمرین شنیداری (بشنو و انتخاب کن) */
 const ABC = {
   de: { title: 'الفبای آلمانی از صفر', voice: 'de-DE', intro: 'الفبای آلمانی همان ۲۶ حرف لاتین است، به‌اضافهٔ سه حرف با دو نقطه (Ä، Ö، Ü) و حرف ß. آلمانی تقریباً همان‌طور که نوشته می‌شود خوانده می‌شود؛ پس اگر صدای هر حرف و چند ترکیب مهم را یاد بگیری، هر کلمه‌ای را می‌توانی بخوانی.',
@@ -60,12 +60,7 @@ const ABC = {
 const abcItems = k => (ABC[k]?.groups || []).flatMap(g => g[1]);
 const abcDone = () => !!(U?.abcDone || {})[tl()];
 const abcWord = it => tl() === 'zh' ? it[4] : it[2];
-/* صدای آفلاین آماده؛ اگر نبود، همان موتور صدای برنامه */
-const ABC_IX = {};
 async function abcSay(text, btn) {
-  const k = tl(); if (!ABC_IX[k]) ABC_IX[k] = fetch(`audio/abc/${k}/index.json`).then(r => r.json()).then(a => new Set(a)).catch(() => (delete ABC_IX[k], null));
-  const ix = await ABC_IX[k]; const h = hashStr(text);
-  if (ix?.has(h)) { haltAudio(); const tok = ++speakToken; btn?.classList.add('on'); try { await playUrl(`audio/abc/${k}/${h}.mp3`, tok); } finally { btn?.classList.remove('on'); } return; }
   return say(text, 'en', 'calm', btn);
 }
 routes.abc = mode => {

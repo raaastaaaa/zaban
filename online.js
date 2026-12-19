@@ -67,21 +67,21 @@ async function myProfile(force) { if (OP && !force) return OP; const s = await s
 function loginSheet(after) {
   if (guestStudy) return sheet('<div class="stack"><b>این بخش به حساب آنلاین نیاز دارد.</b><a class="btn" href="./#home">ورود با نام کاربری و رمز</a><button class="btn line" onclick="this.closest(\'.sheet-bg\').remove()">ادامه به‌عنوان مهمان</button></div>');
   const bg = sheet(`<div class="stack"><b style="font-size:18px">ورود به حساب آنلاین</b><span class="small muted">با حساب آنلاین، پیشرفتت در جدول رقابت همه دیده می‌شود، صفحهٔ اختصاصی و یوزرنیم داری و می‌توانی وارد انجمن شوی.</span>
-  <div id="l1" class="stack"><label class="f">ایمیل<input id="em" class="in" dir="ltr" type="email" autocomplete="email" placeholder="you@gmail.com"></label><button class="btn" id="snd">فرستادن کد تأیید</button></div>
-  <div id="l2" class="stack" hidden><span class="small">یک ایمیل به <b id="emv" class="en"></b> فرستاده شد (پوشهٔ اسپم را هم ببین). <b>روی لینک «Sign in» داخل ایمیل بزن</b> تا وارد شوی؛ اگر ایمیل کد ۶ رقمی داشت، آن را اینجا بنویس.</span><input id="cd" class="in" dir="ltr" inputmode="numeric" maxlength="8" placeholder="123456" style="font-size:22px;letter-spacing:6px;text-align:center"><button class="btn" id="vf">تأیید</button><button class="btn line sm" id="bk">ایمیل را اشتباه نوشتم</button></div>
+  <div id="l1" class="stack"><label class="f">ایمیل<input id="em" class="in" dir="ltr" type="email" autocomplete="email" placeholder="you@gmail.com"></label><button class="btn" id="snd">درخواست لینک یا کد</button></div>
+  <div id="l2" class="stack" hidden><span class="small">درخواست ایمیل برای <b id="emv" class="en"></b> ثبت شد (پوشهٔ اسپم را هم ببین). <b>روی لینک «Sign in» داخل ایمیل بزن</b> تا وارد شوی؛ اگر ایمیل کد عددی داشت، آن را اینجا بنویس.</span><input id="cd" class="in" dir="ltr" inputmode="numeric" maxlength="8" placeholder="123456" style="font-size:22px;letter-spacing:6px;text-align:center"><button class="btn" id="vf">تأیید</button><button class="btn line sm" id="bk">ایمیل را اشتباه نوشتم</button></div>
   <div id="l3" class="stack" hidden><label class="f">یوزرنیم (فقط حروف انگلیسی کوچک، عدد و _ ؛ ۳ تا ۲۰ حرف)<input id="un" class="in" dir="ltr" maxlength="20" placeholder="rasta_eng"></label><span class="tiny muted" id="unh"></span><button class="btn" id="mk">ساخت صفحهٔ من</button></div></div>`);
   let email = '';
   $('#snd', bg).onclick = async () => {
     email = $('#em', bg).value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast('ایمیل درست نیست.');
     const b = $('#snd', bg); b.disabled = true; b.textContent = 'در حال فرستادن…';
     const { error } = await sb().auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
-    b.disabled = false; b.textContent = 'فرستادن کد تأیید';
+    b.disabled = false; b.textContent = 'درخواست لینک یا کد';
     if (error) return toast(/rate|limit|seconds/i.test(error.message) ? 'تعداد درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : authErrFa(error.message), 5000);
     $('#l1', bg).hidden = true; $('#l2', bg).hidden = false; $('#emv', bg).textContent = email; $('#cd', bg).focus();
   };
   $('#bk', bg).onclick = () => { $('#l2', bg).hidden = true; $('#l1', bg).hidden = false; };
   $('#vf', bg).onclick = async () => {
-    const token = $('#cd', bg).value.replace(/\D/g, ''); if (token.length < 6) return toast('کد ۶ رقمی را کامل وارد کن.');
+    const token = $('#cd', bg).value.replace(/[۰-۹٠-٩]/g, c => String(c.charCodeAt(0)&15)).replace(/\D/g,''); if (token.length < 6) return toast('کد عددی را کامل وارد کن.');
     const { error } = await sb().auth.verifyOtp({ email, token, type: 'email' });
     if (error) return toast('کد درست نیست یا منقضی شده؛ دوباره بفرست.', 4500);
     const p = await myProfile(true); if (p) { done(p); return; }
@@ -250,6 +250,7 @@ routes.admin = async () => {
   const allUsd = Object.values(U30).reduce((a, b) => a + b, 0);
   const totalMin = users.reduce((s, u) => s + (g(u).minutes_total || 0), 0); const totalAI = users.reduce((s, u) => s + (g(u).ai_chat || 0), 0);
   v.innerHTML = `<div class="stack"><div class="card stack"><b>📚 درس‌های آماده برای همه</b><span class="small muted">هر درس یک بار با هوش مصنوعیِ خودت ساخته و روی سرور منتشر می‌شود؛ بعد همهٔ کاربران بدون هوش مصنوعی و آفلاین می‌خوانند.</span><button class="btn" id="bal">ساخت و انتشار همهٔ درس‌ها</button><div id="balo"></div></div><div class="grid2">${[['👥', 'کل کاربران', users.length], ['🟢', 'الان آنلاین', ONLINE.size], ['☀️', 'فعال امروز', activeToday], ['📅', 'فعال این هفته', week], ['⏱️', 'کل دقیقهٔ مطالعه', totalMin], ['🤖', 'درخواست‌های هوش مصنوعی', totalAI], ['⚠️', 'کاربران با اخطار', users.filter(u => u.warnings).length]].map(([ic, l, n]) => `<div class="card" style="text-align:center"><div style="font-size:22px">${ic}</div><b class="num" style="font-size:24px">${faNum(n)}</b><div class="small muted">${l}</div></div>`).join('')}</div>
+  <div class="card stack" id="class-admin"></div>
   <div class="card stack" id="afb"></div>
   <div class="card stack"><b>📣 پیام به کاربران</b><select id="to" class="in"><option value="">همهٔ کاربران</option>${users.map(u => `<option value="${u.id}">${esc(u.display_name)} @${esc(u.username)}</option>`).join('')}</select><input id="tt" class="in" placeholder="عنوان"><textarea id="bd" class="in" placeholder="متن پیام"></textarea><button class="btn" id="sn">فرستادن</button></div>
   <div class="card stack"><b>🤖 کنترل هوش مصنوعی کاربران</b><span class="small muted">هزینهٔ ۳۰ روز اخیر همه: <b>${allUsd.toFixed(2)} دلار</b>. سقف پیش‌فرض هر نفر روزی ۱٫۵ دلار است (باقی‌ماندهٔ هر روز تا ۳۰ روز ذخیره می‌شود). برای هر نفر می‌توانی سقف جدا بگذاری یا هوش مصنوعی‌اش را ببندی.</span>
@@ -258,6 +259,7 @@ routes.admin = async () => {
   <div class="sec">کاربران <small>${faNum(users.length)} نفر</small></div>
   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px"><thead><tr style="text-align:right;color:var(--muted)"><th>کاربر</th><th>درس فعلی</th><th>امروز</th><th>هفته</th><th>کل</th><th>پیشرفت</th><th>🔥</th><th>AI</th><th>آخرین حضور</th><th></th></tr></thead><tbody>
   ${users.map(u => { const x = g(u); return `<tr style="border-top:1px solid var(--line)"><td><a href="#u/${esc(u.username)}">${esc(u.display_name)}</a><br><span class="en tiny muted">@${esc(u.username)}</span>${u.warnings ? ` <span class="pill bad">${faNum(u.warnings)} اخطار</span>` : ''}</td><td>${esc(x.current_unit || '—')}</td><td class="num">${faNum(x.minutes_today || 0)}′</td><td class="num">${faNum(x.minutes_week || 0)}′</td><td class="num">${faNum(x.minutes_total || 0)}′</td><td style="min-width:110px"><div class="small">${faNum(x.mastered || 0)} از ${faNum(ALL_UNITS.length)} درس</div><div class="pbar"><i style="width:${Math.round((x.mastered || 0) / ALL_UNITS.length * 100)}%;background:var(--accent)"></i></div></td><td class="num">${faNum(x.streak || 0)}</td><td class="num">${faNum(x.ai_chat || 0)}</td><td>${dot(u.username)} ${ONLINE.has(u.username) ? 'آنلاین' : lastSeenFa(u.last_seen)}<br><a class="tiny" href="#dm/${esc(u.username)}">پیام</a></td><td>${u.is_admin ? '<span class="pill acc">مدیر</span>' : `<button class="btn line sm" data-ban="${u.id}" data-b="${u.banned ? 0 : 1}">${u.banned ? 'رفع محرومیت' : 'محروم از انجمن'}</button>`}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  bindClassAdmin(v, users);
   $('#sn').onclick = async () => { const title = $('#tt').value.trim(), body = $('#bd').value.trim(); if (!title || !body) return toast('عنوان و متن را بنویس.'); const { error } = await sb().from('notices').insert({ to_user: $('#to').value || null, title, body }); toast(error ? 'خطا: ' + error.message : 'پیام فرستاده شد ✓'); if (!error) { $('#tt').value = ''; $('#bd').value = ''; } };
   $$('[data-save]').forEach(b => b.onclick = async () => { const tr = b.closest('[data-ai]'); const lim = tr.querySelector('[data-lim]').value.trim(); const { error } = await sb().rpc('set_ai_access', { uid: tr.dataset.ai, daily: lim === '' ? null : Number(lim), off: !tr.querySelector('[data-on]').checked }); const { error: e2 } = await sb().rpc('set_unlock', { uid: tr.dataset.ai, lvl: tr.querySelector('[data-unl]').value }); toast(error || e2 ? 'خطا: ' + (error || e2).message : 'تنظیمات این کاربر ذخیره شد ✓'); if (!e2 && (await myProfile())?.id === tr.dataset.ai) { await myProfile(true); toast('قفل درس‌های خودت به‌روز شد ✓'); } });
   $$('[data-ban]').forEach(b => b.onclick = async () => { await sb().from('profiles').update({ banned: b.dataset.b === '1' }).eq('id', b.dataset.ban); routes.admin(); });
@@ -333,17 +335,16 @@ async function unreadCount() { const p = await myProfile(); if (!p) return 0; co
 
 
 /* ───── ثبت‌نام و ورود با نام کاربری و رمز ───── */
-const authErrFa = m => /failed to fetch|networkerror|load failed/i.test(m) ? 'اتصال به سرور حساب‌ها برقرار نشد. می‌توانی با «ورود مهمان» تمرین کنی.' : /already registered|already exists/i.test(m) ? 'با این ایمیل قبلاً حساب ساخته شده؛ از برگهٔ «ورود» وارد شو.' : /rate|seconds|limit/i.test(m) ? 'درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : /invalid login|credentials/i.test(m) ? 'نام کاربری یا رمز درست نیست.' : /not confirmed/i.test(m) ? 'ایمیلت هنوز تأیید نشده؛ روی لینک داخل ایمیل بزن (پوشهٔ اسپم را هم ببین).' : /password/i.test(m) ? 'رمز قابل قبول نیست؛ رمز قوی‌تر (حداقل ۸ حرف) بنویس.' : 'خطا: ' + m;
+const authErrFa = m => /failed to fetch|networkerror|load failed/i.test(m) ? 'ارتباط با سرور ورود برقرار نشد. اگر منتظر ایمیلی، درخواست ارسال تأیید نشده. با «ورود مهمان» می‌تونی درس بخونی.' : /already registered|already exists/i.test(m) ? 'با این ایمیل قبلاً حساب ساخته شده؛ از برگهٔ «ورود» وارد شو.' : /rate|seconds|limit/i.test(m) ? 'درخواست زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.' : /invalid login|credentials/i.test(m) ? 'نام کاربری یا رمز درست نیست.' : /not confirmed/i.test(m) ? 'ایمیلت هنوز تأیید نشده؛ روی لینک داخل ایمیل بزن (پوشهٔ اسپم را هم ببین).' : /password/i.test(m) ? 'رمز قابل قبول نیست؛ رمز قوی‌تر (حداقل ۸ حرف) بنویس.' : 'خطا: ' + m;
 async function authSignUp({ name, un, email, pw, avatar }) {
   if (!window.supabase) { toast('اتصال آنلاین در دسترس نیست.'); return; }
   const tmp = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
   try { const { data, error } = await tmp.rpc('username_free', { uname: un }); if (!error && data === false) return 'taken'; } catch { }
   if (U && !U.online && G.active) { Object.assign(me(), { name, avatar }); saveG('users'); } else addUser(name, avatar); $('nav.bottom').hidden = false;
   const { data, error } = await sb().auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname, data: { username: un, display_name: name, avatar } } });
-  if (error) { toast(authErrFa(error.message), 6000); go('guide'); router(); return; }
+  if (error) { toast(authErrFa(error.message), 7000); return; }
   if (data.session) { await sb().from('profiles').insert({ id: data.user.id, username: un, display_name: name, avatar }); const p = await myProfile(true); if (p) { U.online = { uid: p.id, username: p.username }; saveU(); syncNow(); } go('guide'); router(); toast('حسابت ساخته شد @' + un + ' 🎉'); return; }
-  go('guide'); router();
-  setTimeout(() => sheet(`<div class="stack"><b style="font-size:18px">📧 ایمیلت را تأیید کن</b><span>یک ایمیل به <b class="en">${esc(email)}</b> فرستادیم. روی لینک داخلش بزن تا حسابت با نام کاربری <b class="en">@${esc(un)}</b> فعال شود (پوشهٔ اسپم را هم ببین).</span><span class="small muted">بعد از زدن روی لینک، برنامه خودش باز می‌شود و وارد حسابت می‌شوی. اگر برنامه را بستی، با نام کاربری و رمزت وارد شو.</span><button class="btn" onclick="this.closest('.sheet-bg').remove()">باشه</button></div>`), 400);
+  openConfirmation(email, true);
 }
 async function authSignIn(id, pw) {
   if (!window.supabase) return toast('اتصال آنلاین در دسترس نیست.');
@@ -355,6 +356,7 @@ async function authSignIn(id, pw) {
     if (!data) return toast('نام کاربری یا رمز درست نیست.'); email = data;
   }
   const { data, error } = await tmp.auth.signInWithPassword({ email, password: pw });
+  if (error && (error.code==='email_not_confirmed' || /not confirmed/i.test(error.message))) return openConfirmation(email,false);
   if (error) return toast(authErrFa(error.message), 6000);
   const { data: prof } = await tmp.from('profiles').select(PCOLS).eq('id', data.user.id).maybeSingle();
   const md = data.user.user_metadata || {};
@@ -476,3 +478,35 @@ routes.support = async () => {
     const { data } = await sb().from('profiles').select('username').eq('is_admin', true).limit(1);
     const me = await myProfile(); if (data?.[0] && data[0].username !== me?.username) go('dm/' + data[0].username); else go('feedback/other'); };
 };
+
+function openConfirmation(email,waiting) {
+  const bg=sheet(`<div class="stack"><b>تأیید ایمیل</b><span>اگر ایمیل تأیید برای <b dir="ltr">${esc(email)}</b> رسید، روی لینک داخلش بزن یا کدش را اینجا وارد کن. پوشهٔ اسپم را هم بررسی کن. اگر قبلاً ثبت‌نام کردی از برگهٔ ورود استفاده کن.</span><input id="verify-code" dir="ltr" class="in" inputmode="numeric" placeholder="کد ایمیل" autocomplete="one-time-code" maxlength="8"><button class="btn" id="verify">تأیید کد</button><button class="btn line" id="retry">ارسال دوباره</button><span role="status" id="feedback"></span><button class="btn ghost" id="close">بازگشت</button></div>`);
+  const el=id=>bg.querySelector('#'+id),feedback=el('feedback'),retry=el('retry');
+  let until=0;
+  function cooldown(){
+    until=Date.now()+60000;
+    const tick=()=>{if(!bg.isConnected)return;const t=Math.ceil((until-Date.now())/1000);retry.disabled=t>0;retry.textContent=t>0?'ارسال دوباره تا '+faNum(t)+' ثانیهٔ دیگر':'ارسال دوباره';if(t>0)setTimeout(tick,1000);};tick();
+  }
+  if(waiting)cooldown();
+  el('close').onclick=()=>bg.remove();
+  retry.onclick=async()=>{
+    retry.disabled=true;
+    try{
+      const {error}=await sb().auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});
+      feedback.textContent=error?authErrFa(error.message):'درخواست ارسال مجدد ثبت شد. آخرین ایمیل را بررسی کن.';
+      if(!error||error.status===429)cooldown();else retry.disabled=false;
+    } catch {retry.disabled=false; feedback.textContent='ارتباط با سرور برقرار نشد.';}
+  };
+  el('verify').onclick=async()=>{
+    const token=el('verify-code').value.trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15));
+    if(!/^\d{6,8}$/.test(token)){feedback.textContent='کد عددی را کامل بنویس.';return;}
+    el('verify').disabled=true;
+    try{
+      if(!G.active)addUser('کاربر','🙂');
+      const {data,error}=await sb().auth.verifyOtp({email,token,type:'email'});
+      if(error||!data?.session){feedback.textContent=error?.code==='otp_expired'?'کد اشتباه یا منقضی شده.':authErrFa(error?.message||'کد تأیید نشد.');return;}
+      bg.remove();await handleAuthRedirect();router();
+    }catch{feedback.textContent='اتصال به سرور برقرار نشد.';}
+    finally{el('verify').disabled=false;}
+  };
+}

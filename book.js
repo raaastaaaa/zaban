@@ -1,10 +1,9 @@
-/* زبان رستا — صفحهٔ درس به شکل کتاب: منوی درس‌ها، ترجمه، صوت آفلاین (آمریکایی/بریتانیایی)، دیکشنری روی هر کلمه و آموزش کامل به فارسی */
+/* صفحهٔ درس و کلاس زنده */
 'use strict';
 const unitSteps = routes.unit;
 const BSEC = { conv: ['💬', 'مکالمه', 'Conversation'], read: ['📖', 'متن خواندنی', 'Reading'], gram: ['📐', 'گرامر', 'Grammar'], words: ['🗂️', 'واژه‌ها', 'Words'], phr: ['📒', 'همهٔ عبارت‌ها (رسمی تا عامیانه)', 'Phrasebook'] };
 routes.unit = (id, sub) => !sub ? routes.book(id) : BSEC[sub] ? routes.book(id, sub) : unitSteps(id, sub === 'steps' ? undefined : sub);
 const bookTr = () => lsGet('zd:bookTr', true);
-const teachUrl = id => `audio/teach/${G.settings.accent === 'UK' ? 'UK' : 'US'}/${id}.mp3`;
 const twWrap = s => esc(s).split(/(&[a-z#0-9]+;)/).map(p => p[0] === '&' ? p : p.replace(/([A-Za-z][A-Za-z'’-]*)/g, '<span class="tw">$1</span>')).join('');
 let PRON = null; const pronLoad = () => PRON || (PRON = fetch('audio/pron.json').then(r => r.json()).catch(() => (PRON = null, {})));
 const PRON_LV = {}; const pronLevel = async lv => { const P = await pronLoad(); if (!lv || !/^ows/.test(lv)) return P; if (!PRON_LV[lv]) PRON_LV[lv] = fetch(`audio/pron-${lv}.json`).then(r => r.json()).then(j => { for (const a of ['US', 'UK']) Object.assign(P[a] = P[a] || {}, j[a] || {}); }).catch(() => delete PRON_LV[lv]); await PRON_LV[lv]; return P; };
@@ -51,9 +50,9 @@ routes.book = async (id, sec) => {
     <div class="bk-head"><span class="small muted">${esc((COVER[u.level] || [])[2] || lv.fa || '')}</span>
       <div class="seg acc-seg" role="group" aria-label="لهجه">${[['US', '🇺🇸 لهجهٔ آمریکایی'], ['UK', '🇬🇧 لهجهٔ بریتانیایی']].map(([k, t]) => `<button data-acc="${k}" class="${acc === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <h2 class="en">Unit ${n}</h2><div class="bk-title en">${esc(u.en)}</div><div class="fa-tr">${esc(u.fa)}</div></div>
-    ${!sec ? `<button class="btn wide teach-cta" data-b="teach">👩‍🏫 آموزش کامل این درس به فارسی<small>مکالمه، ترجمهٔ خط‌به‌خط، گرامر و واژه‌ها — صوتی و آفلاین</small></button>
+    ${!sec ? `${u.id==='hello'?'<a href="class-01.html" class="btn wide" style="text-decoration:none">پخش کلاس اول انگلیسی · سلام و آشنایی</a><a class="btn wide" href="#helloPractice" style="margin-bottom:10px">سلام و آشنایی · ۷ تمرین با مثال</a>':''}<button class="btn wide teach-cta" data-b="teach">شروع کلاس زندهٔ این درس<small>معلم هوش مصنوعی مثال می‌زنه، به جوابت گوش می‌ده و باهات تمرین می‌کنه.</small></button>
     <div class="sec-grid">${Object.entries(BSEC).filter(([k]) => ({ conv: conv?.lines?.length, read: L?.reading?.en, gram: g, words: words.length, phr: (L?.phrasebook || []).length })[k]).map(([k, [ic, fa, en]], i) => `<a class="sec-tile" href="#unit/${u.id}/${k}"><span class="st-n">${faNum(i + 1)}</span><span class="st-ic">${ic}</span><b>${fa}</b><span class="en tiny muted">${en}</span></a>`).join('')}
-      <a class="sec-tile" href="#unit/${u.id}/steps"><span class="st-ic">✍️</span><b>تمرین، فلش‌کارت و آزمون</b><span class="en tiny muted">Practice</span></a><a class="sec-tile" href="#dars/${u.id}"><span class="st-ic">👩‍🏫</span><b>درس با معلم (صوتی)</b><span class="en tiny muted">Audio lesson</span></a><a class="sec-tile" href="#story/${u.id}"><span class="st-ic">🎧</span><b>داستان صوتی</b><span class="en tiny muted">Audio story</span></a><a class="sec-tile" href="#wb/${u.id}"><span class="st-ic">📘</span><b>کتاب تمرین</b><span class="en tiny muted">Workbook</span></a></div>
+      <a class="sec-tile" href="#unit/${u.id}/steps"><span class="st-ic">✍️</span><b>تمرین، فلش‌کارت و آزمون</b><span class="en tiny muted">Practice</span></a><a class="sec-tile" href="#dars/${u.id}"><span class="st-ic">👩‍🏫</span><b>درس‌نامه و تمرین</b><span class="en tiny muted">Study notes</span></a><a class="sec-tile" href="#story/${u.id}"><span class="st-ic">🎧</span><b>داستان صوتی</b><span class="en tiny muted">Audio story</span></a><a class="sec-tile" href="#wb/${u.id}"><span class="st-ic">📘</span><b>کتاب تمرین</b><span class="en tiny muted">Workbook</span></a></div>
     <div class="row" style="justify-content:space-between">${n > 1 ? `<a class="btn ghost sm" href="#unit/${us[n - 2].id}">› درس قبل</a>` : '<span></span>'}${us[n] && isOpen(us[n]) ? `<a class="btn ghost sm" href="#unit/${us[n].id}">درس بعد ‹</a>` : ''}</div>` : ''}
     ${sec === 'conv' ? `<section><div class="bk-chip en">Conversation</div>${conv.title ? `<b class="en">${esc(conv.title)}</b>` : ''}${conv.setting ? `<div class="small muted">${esc(conv.setting)}</div>` : ''}
       <div class="bk-lines">${conv.lines.map((l, i) => `<div class="bk-line" data-i="${i}" data-k="c${i}"><button class="icon-btn" data-play="${esc(l.en)}" aria-label="پخش">${I.spk}</button><div class="grow"><p class="en"><span class="who">${esc(l.who || '')}:</span> ${twWrap(l.en)}</p>${pronHTML(P, l.en)}<p class="fa-tr">${esc(l.fa || '')}</p></div></div>`).join('')}</div></section>` : ''}
@@ -88,39 +87,26 @@ routes.book = async (id, sec) => {
     else if (k === 'words') go('unit/' + u.id + '/words');
     else if (k === 'menu') { const bg = sheet(`<div class="stack"><div class="course-head">${courseCover(u.level, true)}</div><div class="lesson-list">${us.map((x, i) => `<a class="lrow${isOpen(x) ? '' : ' locked'}${x === u ? ' current' : ''}" href="${isOpen(x) ? '#unit/' + x.id : 'javascript:void 0'}"><span class="lr-ic" style="--h:${x.hue}">${esc(x.icon)}</span><div class="grow"><b>درس ${faNum(i + 1)}</b><div class="small">${esc(x.fa)}</div></div><span class="lr-st">${isMastered(x) ? '✓' : isOpen(x) ? '' : '🔒'}</span></a>`).join('')}</div><a class="btn ghost" href="#path">همهٔ دوره‌ها</a></div>`); bg.onclick = ev => { if (ev.target === bg || ev.target.closest('a')) bg.remove(); }; }
     else if (k === 'more') bookMenu(u, L, words, playSeq);
-    else if (k === 'dl') { const bg = sheet(`<div class="stack"><b>⬇ دانلود صداهای درس</b><span class="small muted">همهٔ جمله‌ها و واژه‌ها با هر دو لهجه، و صوت آموزش فارسی؛ بعد بدون اینترنت پخش می‌شوند.</span><button class="btn" id="dl">شروع دانلود</button></div>`); $('#dl', bg).onclick = () => dlLesson(u, $('#dl', bg)); }
     else if (k === 'note') noteSheet(u);
-    else if (k === 'audio' || k === 'teach') audioSheet(u, L, words, playSeq, k === 'teach');
+    else if (k === 'teach') teachUnitLive(u);
+    else if (k === 'audio') audioSheet(u, L, words, playSeq);
   };
 };
 
-async function audioSheet(u, L, words, playSeq, teachNow) {
+async function audioSheet(u, L, words, playSeq) {
   const acc = G.settings.accent === 'UK' ? 'UK' : 'US';
-  const has = await fetch(teachUrl(u.id), { method: 'HEAD' }).then(r => r.ok).catch(() => false) || !!(await caches.open('zd-media').then(c => c.match(teachUrl(u.id))).catch(() => null));
   const bg = sheet(`<div class="stack"><b>🎧 صوت درس</b>
     <div class="seg" id="acc2">${[['US', '🇺🇸 آمریکایی'], ['UK', '🇬🇧 بریتانیایی']].map(([k, t]) => `<button data-v="${k}" class="${acc === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    ${has ? `<div class="card stack" style="padding:12px"><b>👩‍🏫 آموزش کامل به فارسی</b><span class="small muted">معلم کل درس را توضیح می‌دهد: مکالمه، ترجمهٔ خط‌به‌خط، واژه‌ها، گرامر و تلفظ.</span><audio controls preload="none" src="${teachUrl(u.id)}" style="width:100%" id="tau"></audio></div>`
-      : `<a class="btn" href="#lesson/${u.id}">👩‍🏫 کلاس درس با توضیح فارسی</a><span class="small muted">صوت آمادهٔ این درس به‌زودی اضافه می‌شود؛ فعلاً متن کلاس با پخش جمله‌به‌جمله در دسترس است.</span>`}
+    <button class="btn" id="teach-live">کلاس زندهٔ همین درس</button>
     ${L?.conversation?.lines?.length ? `<button class="btn ghost" id="pc">▶ پخش کل مکالمه</button>` : ''}
     <button class="btn ghost" id="pw">▶ پخش همهٔ واژه‌ها و مثال‌ها</button>
-    <button class="btn line" id="dl">⬇ دانلود همهٔ صداهای این درس برای آفلاین (هر دو لهجه)</button></div>`);
-  $('#acc2', bg).onclick = e => { const b = e.target.closest('button'); if (!b) return; G.settings.accent = b.dataset.v; saveG('settings'); bg.remove(); audioSheet(u, L, words, playSeq, false); routes.book(u.id); };
-  if (teachNow && has) setTimeout(() => $('#tau', bg)?.play().catch(() => 0), 100);
-  if (teachNow && !has) { bg.remove(); return go('lesson/' + u.id); }
+    </div>`);
+  $('#acc2', bg).onclick = e => { const b = e.target.closest('button'); if (!b) return; G.settings.accent = b.dataset.v; saveG('settings'); bg.remove(); audioSheet(u, L, words, playSeq); routes.book(u.id); };
+  $('#teach-live', bg).onclick = () => { bg.remove(); teachUnitLive(u); };
   $('#pc', bg) && ($('#pc', bg).onclick = () => { bg.remove(); const its = L.conversation.lines.map((l, i) => ({ k: 'c' + i, t: l.en })); if (!/\/conv$/.test(location.hash)) { go('unit/' + u.id + '/conv'); setTimeout(() => BGP.start(its, 'مکالمه'), 1200); } else BGP.start(its, 'مکالمه'); });
   $('#pw', bg).onclick = () => { bg.remove(); const its = words.flatMap((w, i) => [{ k: 'w' + i, t: w.w }, w.ex && { k: 'w' + i, t: w.ex }].filter(Boolean)); if (!/\/words$/.test(location.hash)) { go('unit/' + u.id + '/words'); setTimeout(() => BGP.start(its, 'واژه‌ها'), 1200); } else BGP.start(its, 'واژه‌ها'); };
-  $('#dl', bg).onclick = async () => {
-    const b = $('#dl', bg); b.disabled = true;
-    try { const c = await caches.open('zd-media'); for (const a of ['US', 'UK']) { const url = `audio/teach/${a}/${u.id}.mp3`; if (!(await c.match(url))) { const r = await fetch(url).catch(() => null); if (r?.ok) await c.put(url, r); } } } catch { }
-    await downloadEnPack(u.id, b); b.disabled = false;
-  };
 }
 
-async function dlLesson(u, b) {
-  b.disabled = true;
-  try { const c = await caches.open('zd-media'); for (const a of ['US', 'UK']) { const url = `audio/teach/${a}/${u.id}.mp3`; if (!(await c.match(url))) { const r = await fetch(url).catch(() => null); if (r?.ok) await c.put(url, r); } } } catch { }
-  await downloadEnPack(u.id, b); b.disabled = false;
-}
 function noteSheet(u) {
   const N = U.notes || (U.notes = {}); const n = N[u.id] || { text: '', mark: false };
   const bg = sheet(`<div class="stack"><b>📝 یادداشت‌ها و نشانه‌ها</b><label class="row small"><input type="checkbox" id="nm" ${n.mark ? 'checked' : ''}> 🔖 این درس را نشانه‌گذاری کن</label>
@@ -132,7 +118,7 @@ function noteSheet(u) {
 function bookMenu(u, L, words, playSeq) {
   $('.bk-menu')?.remove();
   const m = document.createElement('div'); m.className = 'bk-menu'; m.setAttribute('role', 'menu');
-  const items = [['#live/lesson', '📞 کلاس زنده با معلم (صوتی)'], ['dl', '⬇ دانلود همهٔ فایل‌های صوتی درس'], ['audio', '▶ پخش صوتی (آمریکایی / بریتانیایی)'], ['teach', '👩‍🏫 آموزش کامل درس به فارسی'], ['#dict', '🔍 جستجو در دیکشنری'], ['note', '📝 یادداشت‌ها و نشانه‌ها'], ['#unit/' + u.id + '/steps', '✍️ تمرین‌ها، کوییز و آزمون'], ['#leitner', '🗃️ جعبهٔ لایتنر و کوییز از واژه‌هایم'], ['#settings', '⚙️ تنظیمات']];
+  const items = [['audio', '▶ پخش صوتی (آمریکایی / بریتانیایی)'], ['teach', '👩‍🏫 کلاس زندهٔ همین درس'], ['#dict', '🔍 جستجو در دیکشنری'], ['note', '📝 یادداشت‌ها و نشانه‌ها'], ['#unit/' + u.id + '/steps', '✍️ تمرین‌ها، کوییز و آزمون'], ['#leitner', '🗃️ جعبهٔ لایتنر و کوییز از واژه‌هایم'], ['#settings', '⚙️ تنظیمات']];
   m.innerHTML = items.map(([k, t]) => k[0] === '#' ? `<a href="${k}" role="menuitem">${t}</a>` : `<button data-b="${k}" role="menuitem">${t}</button>`).join('');
   view().appendChild(m);
   const close = e => { if (!e.target.closest('[data-b="more"]')) { m.remove(); document.removeEventListener('click', close, true); } };

@@ -399,22 +399,3 @@ routes.music = () => {
   $('#sl') && ($('#sl').onclick = e => { const b = e.target.closest('[data-song]'); if (b) play(songs[+b.dataset.song]); });
 };
 
-/* ───── دانلود یکجای صداهای هر درس؛ بعد از آن بدون اینترنت و فوری پخش می‌شود ───── */
-const voiceSig = () => [G.settings.voiceEn, G.settings.accent, G.settings.geminiVoice].join('-');
-async function preloadUnitVoice(u, btn) {
-  const eng = G.settings.voiceEn; const ws = unitWords(u);
-  if (!ws.length) return toast('اول واژه‌های درس را باز کن تا ساخته شوند.');
-  if (eng === 'browser') { lsSet('zd:voiceDl:' + u.id + ':' + voiceSig(), 1); btn.textContent = '✓ صدای دستگاه همیشه آفلاین است'; return toast('صدای انگلیسی روی «صدای دستگاه» است؛ بدون اینترنت هم کار می‌کند. برای صدای طبیعی‌تر، در تنظیمات Gemini را انتخاب کن و دوباره دانلود کن.', 6000); }
-  const items = [];
-  ws.forEach(w => { items.push(w.w); if (w.ex) items.push(w.w + '. ' + w.ex); });
-  const d = G.cache['dlg:' + u.id]; (d?.lines || []).forEach(l => items.push([l.en, l.emotion || 'cheerful']));
-  let ok = 0, fail = 0; btn.disabled = true;
-  for (let i = 0; i < items.length; i++) {
-    const [t, emo] = Array.isArray(items[i]) ? items[i] : [items[i], 'calm'];
-    btn.textContent = `در حال دانلود صداها… ${faNum(i + 1)} از ${faNum(items.length)}`;
-    try { await cloudTTS(eng, t, 'en', emo); ok++; } catch (e) { fail++; if (e.message === 'BUDGET' || e.message === 'NOKEY') break; await wait(800); }
-  }
-  btn.disabled = false;
-  if (ok && !fail) { lsSet('zd:voiceDl:' + u.id + ':' + voiceSig(), 1); btn.textContent = '✓ صداهای این درس روی دستگاه ذخیره شد'; toast('همهٔ صداهای این درس ذخیره شد؛ از این به بعد بدون اینترنت و فوری پخش می‌شوند.'); }
-  else { btn.textContent = `⬇ ادامهٔ دانلود صداها (${faNum(ok)} از ${faNum(items.length)} آماده)`; toast('بعضی صداها دانلود نشد؛ دوباره بزن تا بقیه کامل شود.'); }
-}

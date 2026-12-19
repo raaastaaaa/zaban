@@ -120,7 +120,7 @@ Follow this LESSON PLAN in order, one step at a time, announcing each step in Pe
 Rules: ONE question at a time and always wait for the student. Keep each of your turns short (max ~25 seconds of speech). If the student is silent, encourage and give a hint. If they say something off-topic, react warmly and bring them back. Speak English slowly and clearly at their level.`;
 const callMe = () => { const v = lsGet('zd:callme:' + G.active, ''); if (v) return v; const n = (me()?.name || '').trim(); return /^r[ae]sta$/i.test(n) || n === 'رستا' ? 'رَستا' : n; };
 function livePrompt(mode) {
-  const u = currentUnit(); const tp = todayPlan(); const acc = G.settings.accent === 'UK' ? 'British' : 'American';
+  const u = (mode==='lesson' && unitById(liveSel().unit)) || currentUnit(); const tp = todayPlan(); const acc = G.settings.accent === 'UK' ? 'British' : 'American';
   const mist = cleanMistakes(8).map(m => `${m.wrong} → ${m.right}`).join('; ');
   const S0 = liveSel(); const chosen = (mode === 'lesson' || mode === 'group') && (S0.ws || S0.gram || S0.custom || S0.topic?.items?.length || tl() !== 'en');
   const chosenName = (tl() !== 'en' && !S0.custom && !S0.topic?.items?.length ? curUnits()[curIdx()][2] : '') || S0.topic?.title || (S0.ws && unitById(S0.ws)?.fa) || (S0.gram && (typeof GRAMMAR !== 'undefined' ? GRAMMAR : []).find(g => g.id === S0.gram)?.fa) || (S0.custom && (customPlans()[S0.custom]?.title_fa || customPlans()[S0.custom]?.want)) || '';
@@ -128,7 +128,7 @@ function livePrompt(mode) {
   const nm = callMe(); const tname = (G.settings.teacher || '').replace(/[َُِ]/g, '') === nm.replace(/[َُِ]/g, '') ? 'خانم معلم' : G.settings.teacher;
   const base = `STUDENT'S NAME: «${nm}». Pronounce it EXACTLY as written, with its short vowels (for «رَستا» say "Rasta" with a SHORT a as in «رَفتن» — never «راستا» with a long آ). Use the name sparingly and correctly. If the student corrects how you pronounce anything, apologise briefly and use the corrected form for the rest of the session.
 You are «${tname}», a real, warm, witty Iranian English teacher talking LIVE by voice with your student «${nm}». Speak like a human on a phone call: natural, emotional (laugh, get excited, show gentle disappointment when they forget something), short turns (1-3 sentences), then let them talk. Speak natural colloquial Tehrani Persian for explanations and ${acc} English for English. Correct mistakes gently right away: say the correct form, explain briefly in Persian, and make them repeat it. Never lecture for long.
-${chosen ? `!!! TODAY'S CLASS IS ONLY ABOUT THE TOPIC THE STUDENT CHOSE: «${chosenName}» (full material at the end of these instructions). Do NOT teach greetings, "Hello" or the student's current book lesson; do not start from basics unrelated to this topic. Open the class by naming this topic. !!!
+${chosen ? `!!! TODAY'S CLASS IS ONLY ABOUT THE TOPIC THE STUDENT CHOSE: «${chosenName}» (full material at the end of these instructions). Stay with the selected topic; do not start from basics unrelated to this topic. Open the class by naming this topic. !!!
 Student level: ${u.cefr || 'A1'} (adapt the topic material to this level).` : `Student level: ${u.cefr || 'A1'}. Current lesson: "${u.en}" (${u.fa}); grammar: ${u.gram}; words: ${words}.`}
 Today's plan tasks: ${(tp?.tasks || []).map(t => t.t).join('; ') || 'none'}.
 Their recent mistakes: ${mist || 'none yet'}.
@@ -158,7 +158,7 @@ GUEST NATIVES: you can bring in Emma (British) and Jake (American) with guest_sa
 DEEP QUESTIONS: if the student asks something that needs careful thinking or a full list (e.g. "what other greetings are common and how are they different?", "change my study plan", a tricky grammar question), call ask_brain with the exact question. When the answer returns, explain it to the student in YOUR OWN natural spoken Persian (do not read it word by word), then continue the lesson.
 ${learnerContext()}${mode === 'group' ? (LIVE_LESSON || '') + GROUP_POLICY(lsGet('zd:group:' + G.active, '').split(/[,،]/).map(x => x.trim()).filter(Boolean)) : ''}${mode === 'lesson' ? (LIVE_LESSON || '') + ((S0.ws || S0.topic?.items?.length) ? FOCUS_METHOD.words : S0.gram ? FOCUS_METHOD.grammar : (S0.custom || tl() !== 'en') ? CUSTOM_METHOD : (FOCUS_METHOD[S0.focus] || LESSON_METHOD)) : ''}${chosen ? `\nREMEMBER: today's topic is «${chosenName}». Start with it right away.` : ''}`;
   const m = {
-    lesson: 'Start now: greet the student, tell them what you will teach today, HOW you will teach it (the steps) and the language policy, then begin step 1.',
+    lesson: 'Name today’s practical goal in Persian. Model one expression, its meaning, who would use it and why. Give a short example in a real setting. Ask just one question, wait, respond to the learner’s actual answer, practise again if needed, then vary the situation.',
     talk: 'Greet them and suggest 3 fun topics; chat freely in mostly English at their level, recasting mistakes and explaining briefly in Persian.',
     ask: 'Interview them: ask one personal question at a time in simple English (Persian help if they get stuck), react with real interest, correct mistakes, ask follow-ups.',
     mistakes: 'Review their recent mistakes one by one: give a situation, let them say it, praise or correct, and repeat until it is right.',
@@ -330,7 +330,7 @@ function liveStop(ui, silent) {
   saveU(); ui?.idle(); if (!silent) ui?.status('تماس تمام شد. آفرین! 👏'); ui?.podium?.(); if (was) liveRemember();
 }
 
-routes.live = (mode = 'lesson') => {
+routes.live = (mode = 'lesson') => classGate(() => {
   if (!LIVE_MODES[mode]) mode = 'lesson'; setTop('کلاس زنده با معلم', true); const v = view(); const L = todayLog();
   v.innerHTML = `<div class="stack">
   <div class="card stack gpt-card" id="lgpt" ${(G.settings.liveEngine || 'gemini') === 'gpt' ? '' : 'hidden'}><b>🎙 کلاس صوتی با ChatGPT (رایگان)</b>
@@ -338,11 +338,11 @@ routes.live = (mode = 'lesson') => {
     <div class="row"><button class="btn" id="gpt">🚀 شروع کلاس در ChatGPT</button>${navigator.share ? '<button class="btn line sm" id="gpts">📤 فرستادن مستقیم</button>' : ''}<button class="btn line sm" id="gptc">👁 دیدن و کپی دستی</button></div>
     <span class="tiny muted">${mode === 'group' ? 'برای کلاس گروهی: یک نفر ChatGPT را روی بلندگو باز کند و همه کنار هم باشید؛ هر کس قبل از حرف زدن اسمش را بگوید.' : 'برنامهٔ امروز، اشتباه‌های قبلی و حافظهٔ کلاس‌هایت هم به ChatGPT داده می‌شود.'}</span></div>
   <div class="live-card"><div class="live-av" id="lav"><span>👩‍🏫</span><i></i></div><b id="lst">${esc(G.settings.teacher)} آماده است</b><span class="small" id="lclk">${faNum(Math.round(L.live || 0))} دقیقه کلاس زندهٔ امروز</span>
-    <div class="seg eng-seg" id="leng">${[['relay', '🎧 بدون فیلترشکن'], ['gemini', '✨ زنده (VPN)'], ['gpt', '🤖 ChatGPT']].map(([k, t]) => `<button data-v="${k}" class="${(G.settings.liveEngine || 'gemini') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="seg eng-seg" id="leng">${[...(mode==='lesson' ? [['openai','OpenAI']] : []), ['relay', '🎧 بدون فیلترشکن'], ['gemini', '✨ زنده (VPN)'], ['gpt', '🤖 ChatGPT']].map(([k, t]) => `<button data-v="${k}" class="${(G.settings.liveEngine || 'gemini') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="eng-hint tiny" id="lenh"></div>
     <button class="btn line" id="lrmic" hidden>🎤 حرف بزن</button><button class="btn" id="lrgo" hidden>▶ ادامهٔ درس</button>
     <div class="row" style="justify-content:center"><button class="btn live-go" id="lgo">📞 شروع کلاس</button></div>
-    <span class="tiny" style="opacity:.8">مثل تماس تلفنی حرف بزن؛ وسط حرف معلم هم می‌توانی بپری. هدفون بهتر است.</span></div>
+    <span class="tiny">صدای معلم با هوش مصنوعی تولید می‌شود. در کلاس OpenAI صدای میکروفون و پیام‌ها برای پاسخ به OpenAI ارسال می‌شن.</span></div>
   <div class="row small" style="justify-content:space-between;gap:6px"><span>زبان آموزش معلم:</span><div class="seg" id="ltl">${[['fa', '🇮🇷 فارسی'], ['mix', 'نیمه‌نیمه'], ['en', '🇬🇧 بیشتر انگلیسی']].map(([k, t]) => `<button data-v="${k}" class="${(G.settings.teachLang || 'fa') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
   <div class="card stack cd-card" id="cdcard"><div class="row" style="justify-content:space-between;gap:6px"><b>🧭 طراحی کلاس</b><span class="pill acc" id="cdtot"></span></div>
     <div class="seg" id="cdmode"><button data-v="interactive">🙋 تعاملی (پرسش و پاسخ)</button><button data-v="lecture">🎧 تک‌گویی (فقط گوش می‌دهم)</button></div>
@@ -473,46 +473,40 @@ routes.live = (mode = 'lesson') => {
   const typedToTeacher = (n, msg) => { if (!Live.on || !Live.ws) return false; ui.say('me', `✍️ ${n ? n + ': ' : ''}${msg}`); ui.say('end'); liveLog('S', `(typed by ${n || 'student'}) ${msg}`);
     Live.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: `[TYPED MESSAGE from ${n || 'a student'}]: ${msg}\n(Check it carefully. If it has ANY mistake — spelling, grammar, word choice, punctuation, capital letters — call correct_writing with the wrong part, the correct version and a short Persian reason, then reply.)` }] }], turnComplete: true } })); return true; };
   const sendTyped = () => { const i = $('#lti'); const t = i.value.trim(); if (!t) return; let n = mode === 'group' ? (window.VR?.on ? VR.name : '') : callMe(), msg = t; const m2 = !window.VR?.on && t.match(/^([^:：]{1,20})[:：]\s*(.+)$/); if (m2) { n = m2[1].trim(); msg = m2[2]; }
+    if (RastaVoice.active) { if (RastaVoice.typed(t)) i.value=''; return; }
     if (window.VR?.on && !VR.host) { vrSend({ k: 'chat', n, t: msg }); ui.say('me', `✍️ ${msg}`); ui.say('end'); i.value = ''; return; }
     if (Relay.on) { if (Relay.busy || Relay.starting) { Relay.queued = { text: `[TYPED MESSAGE from ${n || 'the student'}]: ${msg}\n(If it has any real mistake, put it in "fix" and explain briefly.)` }; i.value = ''; ui.say('me', `✍️ ${msg}`); ui.say('end'); liveLog('S', msg + ' '); return toast('پیامت ثبت شد؛ معلم بعد از جواب فعلی‌اش به آن می‌رسد.'); } Relay.turnId = (Relay.turnId || 0) + 1; stopSpeak(); try { Relay.mr?.state === 'recording' && (Relay.mr.onstop = null, Relay.mr.stop()); } catch { } clearInterval(Relay.vad); i.value = ''; ui.say('me', `✍️ ${msg}`); ui.say('end'); liveLog('S', msg + ' ');
       relayTurn({ text: `[TYPED MESSAGE from ${n || 'the student'}]: ${msg}\n(If it has any real mistake, put it in "fix" and explain briefly.)` }); return; }
     if (typedToTeacher(n, msg)) i.value = ''; };
   $('#ltb').onclick = sendTyped; $('#lti').onkeydown = e => { if (e.key === 'Enter') sendTyped(); };
-  const engine = () => G.settings.liveEngine || 'relay';
-  const ENG_HINT = { relay: '🇮🇷 مخصوص داخل ایران: بدون فیلترشکن کار می‌کند؛ صدای طبیعی فارسی، نوبتی (بعد از هر حرف چند ثانیه مکث).', gemini: '🌍 مخصوص خارج از ایران (یا داخل ایران با فیلترشکن Global): تماس صوتی واقعاً هم‌زمان و بی‌مکث؛ کلاس گروهی از راه دور هم فقط با این است.', gpt: '🤖 در اپ ChatGPT (رایگان، هر جای دنیا که ChatGPT باز شود)؛ تخته و تصحیح قرمز داخل برنامه را ندارد.' };
-  const drawEng = () => { $('#lenh') && ($('#lenh').innerHTML = `${ENG_HINT[engine()] || ''}<br><span class="muted">${inIran() ? 'به نظر می‌رسد در ایران هستی → «🎧 بدون فیلترشکن» پیشنهاد می‌شود.' : 'به نظر می‌رسد خارج از ایران هستی → «✨ زنده» پیشنهاد می‌شود.'}</span>`); $$('#leng button').forEach(b => b.classList.toggle('on', b.dataset.v === engine())); $('#lgpt').hidden = engine() !== 'gpt'; if (!Live.on && !Relay.on) $('#lgo').textContent = engine() === 'gpt' ? '🤖 شروع کلاس با ChatGPT' : '📞 شروع کلاس'; };
-  $('#leng').onclick = e => { const b = e.target.closest('button'); if (!b || Live.on || Live.starting || Relay.on) return; G.settings.liveEngine = b.dataset.v; saveG('settings'); drawEng(); };
+  const engine = () => mode==='lesson' ? (G.settings.classEngine || 'openai') : (G.settings.liveEngine || 'relay');
+  const ENG_HINT = { openai:'کلاس تعاملی با OpenAI، با پاسخ صوتی یا تایپی و تمرین متناسب با جوابت.', relay: '🇮🇷 مخصوص داخل ایران: بدون فیلترشکن کار می‌کند؛ صدای طبیعی فارسی، نوبتی (بعد از هر حرف چند ثانیه مکث).', gemini: '🌍 مخصوص خارج از ایران (یا داخل ایران با فیلترشکن Global): تماس صوتی واقعاً هم‌زمان و بی‌مکث؛ کلاس گروهی از راه دور هم فقط با این است.', gpt: '🤖 در اپ ChatGPT (رایگان، هر جای دنیا که ChatGPT باز شود)؛ تخته و تصحیح قرمز داخل برنامه را ندارد.' };
+  const drawEng = () => { $('#lenh') && ($('#lenh').innerHTML = `${ENG_HINT[engine()] || ''}<br><span class="muted">${inIran() ? 'به نظر می‌رسد در ایران هستی → «🎧 بدون فیلترشکن» پیشنهاد می‌شود.' : 'به نظر می‌رسد خارج از ایران هستی → «✨ زنده» پیشنهاد می‌شود.'}</span>`); $$('#leng button').forEach(b => b.classList.toggle('on', b.dataset.v === engine())); $('#lgpt').hidden = engine() !== 'gpt'; if(engine()==='openai') $('#lenh').textContent=ENG_HINT.openai; if (!Live.on && !Relay.on && !RastaVoice.active) $('#lgo').textContent = engine() === 'gpt' ? '🤖 شروع کلاس با ChatGPT' : '📞 شروع کلاس'; };
+  $('#leng').onclick = e => { const b = e.target.closest('button'); if (!b || RastaVoice.active || Live.on || Live.starting || Relay.on) return; G.settings[mode==='lesson'?'classEngine':'liveEngine'] = b.dataset.v; saveG('settings'); drawEng(); };
   drawEng(); const idle0 = ui.idle; ui.idle = () => { idle0(); drawEng(); };
   $('#lrmic').onclick = relayMicClick; $('#lrgo').onclick = () => { if (!Relay.on || Relay.busy) return; Relay.phase = 'teach'; Relay.turnId = (Relay.turnId || 0) + 1; stopSpeak(); try { Relay.mr?.state === 'recording' && (Relay.mr.onstop = null, Relay.mr.stop()); } catch { } clearInterval(Relay.vad); $('#lrgo').hidden = true; relayTeach('(The student\'s question was answered. Continue PHASE 1 from exactly where you stopped — the next items not taught yet.)'); };
-  if (window.__liveAuto && Date.now() - window.__liveAuto < 8000 && mode === 'lesson') { window.__liveAuto = 0; setTimeout(() => { if (!Relay.on && !Live.on && $('#lgo')) relayStart(mode, ui); }, 300); }
-  $('#lgo').onclick = () => Live.starting || Relay.starting ? null : Relay.on ? relayStop() : Live.on ? liveStop(ui) : engine() === 'gpt' ? $('#gpt').click() : engine() === 'relay' && !window.VR?.on ? relayStart(mode, ui) : liveStart(mode, ui);
+  $('#lgo').onclick = () => RastaVoice.active ? RastaVoice.stop() : engine()==='openai' ? RastaVoice.start(ui) : Live.starting || Relay.starting ? null : Relay.on ? relayStop() : Live.on ? liveStop(ui) : engine() === 'gpt' ? $('#gpt').click() : engine() === 'relay' && !window.VR?.on ? relayStart(mode, ui) : liveStart(mode, ui);
   $$('[data-lm]', v).forEach(b => b.onclick = () => { if (Live.on) liveStop(ui, true); go('live/' + b.dataset.lm); });
   liveLessonText();
   const GPT_ADAPT = window.GPT_ADAPT_TXT_;
   const gptPrompt = async () => { if (mode === 'lesson' || mode === 'group') { try { await liveLessonText(); } catch { } } return livePrompt(mode) + '\n' + GPT_ADAPT; };
-  let GPT_P = ''; const gptRefresh = () => gptPrompt().then(p => GPT_P = p).catch(() => { }); gptRefresh(); setInterval(() => { if ($('#gpt')) gptRefresh(); }, 4000);
+  let GPT_P = ''; const gptRefresh = () => gptPrompt().then(p => GPT_P = p).catch(() => { }); gptRefresh();
   const curP = () => GPT_P || (livePrompt(mode) + '\n' + GPT_ADAPT);
   $('#gpt').onclick = () => sendToGPT(curP());
   $('#gpts') && ($('#gpts').onclick = () => sendToGPT(curP(), 'share'));
   $('#gptc').onclick = () => showPromptSheet(curP());
-  const myHash = location.hash; addEventListener('hashchange', function h() { if (location.hash !== myHash) { if (Relay.on || Relay.starting) relayStop(); if (Live.on && Live.hash === myHash) liveStop(null, true); if (window.VR?.on && !/^#live\/group/.test(location.hash)) vrLeave(); removeEventListener('hashchange', h); } });
-};
+  const myHash = location.hash; addEventListener('hashchange', function h() { if (location.hash !== myHash) { RastaVoice.stop(); if (Relay.on || Relay.starting) relayStop(); if (Live.on && Live.hash === myHash) liveStop(null, true); if (window.VR?.on && !/^#live\/group/.test(location.hash)) vrLeave(); removeEventListener('hashchange', h); } });
+});
 
 /* «یادم بده» از هر صفحه (بانک واژه، افعال، موضوع‌ها): انتخاب درس برای معلم زنده و شروع با Gemini یا ChatGPT */
 function teachThis(sel, title) {
-  const S = Object.assign({ unit: '', focus: 'full', ws: '', gram: '', custom: '', topic: null }, sel); lsSet('zd:livesel:' + G.active, S); LIVE_LESSON = null;
-  let P = ''; const ready = liveLessonText().then(() => P = livePrompt('lesson') + '\n' + window.GPT_ADAPT_TXT_).catch(() => { });
-  const bg = sheet(`<div class="stack"><b>🎓 کلاس زنده: ${esc(title || '')}</b><span class="small muted">طرح کامل این درس (همهٔ موارد، تلفظ، کاربرد، تمرین تعاملی) به معلم داده می‌شود. با کدام معلم؟</span>
-    <button class="btn" id="tt-gem">🎧 معلم زنده همین‌جا (صدای طبیعی، بدون فیلترشکن)</button>
-    <button class="btn gpt-go" id="tt-gpt" disabled>⏳ آماده‌سازی دستور ChatGPT…</button>
-    ${navigator.share ? '<button class="btn line" id="tt-sh" disabled>📤 فرستادن مستقیم به اپ ChatGPT (اشتراک‌گذاری)</button>' : ''}<button class="btn ghost sm" id="tt-see" disabled>👁 دیدن و کپی دستی دستور</button>
-    <span class="tiny muted">ChatGPT: دستور کپی می‌شود؛ در ChatGPT «Paste» را بزن، بفرست و بعد دکمهٔ صدا 🎙 را بزن. با «فرستادن مستقیم»، از فهرست اشتراک‌گذاری ChatGPT را انتخاب کن.</span></div>`);
-  ready.then(() => { const b = bg.querySelector('#tt-gpt'); if (b) { b.disabled = false; b.textContent = '🤖 ChatGPT — کپی دستور و باز کردن ChatGPT'; } ['#tt-sh', '#tt-see'].forEach(k => { const x = bg.querySelector(k); if (x) x.disabled = false; }); });
-  bg.querySelector('#tt-sh') && (bg.querySelector('#tt-sh').onclick = () => { if (P) sendToGPT(P, 'share'); });
-  bg.querySelector('#tt-see').onclick = () => { if (P) showPromptSheet(P); };
-  bg.querySelector('#tt-gem').onclick = () => { G.settings.liveEngine = 'relay'; saveG('settings'); bg.remove(); window.__liveAuto = Date.now(); go('live/lesson'); };
-  bg.querySelector('#tt-gpt').onclick = () => { if (P) sendToGPT(P); };
+  if (isGuestClass()) return go('live/lesson');
+  const S = Object.assign({ unit: '', focus: 'full', ws: '', gram: '', custom: '', topic: null },sel);
+  lsSet('zd:livesel:' + G.active, S);
+  LIVE_LESSON = null;
+  go('live/lesson');
 }
+
 
 /* کپی مطمئن (روی همهٔ گوشی‌ها و مرورگرهای داخل برنامه‌ها) و فرستادن مستقیم به ChatGPT */
 async function copyText(t) {
@@ -539,17 +533,17 @@ if (G.settings.relayMig !== 2) { G.settings.liveEngine = inIran() ? 'relay' : 'g
    کلاس از چند «بخش» ساخته می‌شود؛ کاربر برای هر بخش زمان تعیین می‌کند و حالت کلاس را انتخاب می‌کند:
    تعاملی (پرسش و پاسخ مداوم) یا تک‌گویی (معلم کامل توضیح می‌دهد، آخر هر بخش فقط جمع‌بندی). */
 const CLASS_SECTIONS = {
-  warm: { fa: 'گرم‌کردن و معرفی درس', ic: '👋', def: 3, how: 'Greet warmly by name, ask one light question (interactive mode only), state today\'s goal in one sentence, say what the student will be able to DO at the end, and give the plan of the class (sections and minutes).' },
-  vocab: { fa: 'آموزش واژه‌ها', ic: '🗂️', def: 20, how: 'Teach the COMPLETE word bank group by group: each word = target language + Persian meaning + pronunciation in Persian script + register (who/when) + one memory trick + two real example sentences with Persian translation. Put the group on the board.' },
-  verbs: { fa: 'افعال کاربردی', ic: '🔤', def: 8, how: 'Teach the useful verbs: forms (English: base/past/participle; Arabic: past/present/imperative with the most common pronouns), one example per form, typical Persian-speaker mistakes.' },
-  sent: { fa: 'جمله‌ها و اصطلاحات محاوره‌ای', ic: '💬', def: 10, how: 'Teach the ready-to-use sentences and the colloquial/everyday expressions natives really say, with the situation each one belongs to, register, and what NOT to say.' },
-  gram: { fa: 'گرامر درس', ic: '📐', def: 7, how: 'Explain the grammar point in Persian with a simple rule, 3 examples, the contrast with Persian, and the 2 most common mistakes.' },
-  conv: { fa: 'مکالمهٔ نمونه و نقش‌آفرینی', ic: '🎭', def: 7, how: 'Perform the sample dialogue with two clearly different voices/names, explain each line, then (interactive mode) role-play it with the student both ways; (lecture mode) perform it twice, the second time slower with Persian after each line.' },
-  prac: { fa: 'تمرین و پرسش و پاسخ', ic: '✍️', def: 10, how: 'Concept-check questions, Persian→target translation drills, fill-the-gap, "what would you say if…" situations, pronunciation drills; one question at a time, kind correction. In lecture mode: give each exercise, pause 3 seconds in words ("فکر کن…"), then give the answer and explain.' },
+  warm: { fa: 'گرم‌کردن و معرفی درس', ic: '👋', def: 1, how: 'Greet warmly by name, ask one light question (interactive mode only), state today\'s goal in one sentence, say what the student will be able to DO at the end, and give the plan of the class (sections and minutes).' },
+  vocab: { fa: 'آموزش واژه‌ها', ic: '🗂️', def: 4, how: 'Teach the COMPLETE word bank group by group: each word = target language + Persian meaning + pronunciation in Persian script + register (who/when) + one memory trick + two real example sentences with Persian translation. Put the group on the board.' },
+  verbs: { fa: 'افعال کاربردی', ic: '🔤', def: 2, how: 'Teach the useful verbs: forms (English: base/past/participle; Arabic: past/present/imperative with the most common pronouns), one example per form, typical Persian-speaker mistakes.' },
+  sent: { fa: 'جمله‌ها و اصطلاحات محاوره‌ای', ic: '💬', def: 2, how: 'Teach the ready-to-use sentences and the colloquial/everyday expressions natives really say, with the situation each one belongs to, register, and what NOT to say.' },
+  gram: { fa: 'گرامر درس', ic: '📐', def: 2, how: 'Explain the grammar point in Persian with a simple rule, 3 examples, the contrast with Persian, and the 2 most common mistakes.' },
+  conv: { fa: 'مکالمهٔ نمونه و نقش‌آفرینی', ic: '🎭', def: 2, how: 'Perform the sample dialogue with two clearly different voices/names, explain each line, then (interactive mode) role-play it with the student both ways; (lecture mode) perform it twice, the second time slower with Persian after each line.' },
+  prac: { fa: 'تمرین و پرسش و پاسخ', ic: '✍️', def: 2, how: 'Concept-check questions, Persian→target translation drills, fill-the-gap, "what would you say if…" situations, pronunciation drills; one question at a time, kind correction. In lecture mode: give each exercise, pause 3 seconds in words ("فکر کن…"), then give the answer and explain.' },
   quiz: { fa: 'کوییز پایانی', ic: '🏁', def: 4, how: '8 quick questions covering all sections; score and praise. In lecture mode: question, short pause, answer.' },
   recap: { fa: 'جمع‌بندی و تکلیف', ic: '🎓', def: 2, how: 'Summarise what was learned, name the 3 things to remember, the student\'s 2-3 mistakes to work on, give one small homework, and say goodbye warmly.' } };
 const CLASS_ORDER = ['warm', 'vocab', 'verbs', 'sent', 'gram', 'conv', 'prac', 'quiz', 'recap'];
-const classPlan = () => { const P = U.classPlan || {}; const secs = CLASS_ORDER.map(k => ({ k, min: P.min?.[k] ?? CLASS_SECTIONS[k].def, on: P.on?.[k] !== false })); return { secs, mode: P.mode || 'interactive', total: secs.filter(x => x.on).reduce((a, x) => a + x.min, 0) }; };
+const classPlan = () => { const P = U.classPlan || {}; const secs = CLASS_ORDER.map(k => ({ k, min: P.min?.[k] ?? CLASS_SECTIONS[k].def, on: P.on?.[k] !== false })); return { secs, mode: P.mode || 'lecture', total: secs.filter(x => x.on).reduce((a, x) => a + x.min, 0) }; };
 const savePlan = (patch) => { U.classPlan = Object.assign(U.classPlan || {}, patch); saveU(); };
 function classPlanText() { const CP = classPlan(); const L = tl() === 'en' ? 'English' : tlDia()[0];
   return `
@@ -558,6 +552,9 @@ MODE: ${CP.mode === 'lecture' ? 'LECTURE (تک‌گویی) — the student wants
 TOTAL LENGTH: ${CP.total} minutes. SECTIONS in order (minutes):
 ${CP.secs.filter(x => x.on).map((x, i) => `${i + 1}. ${CLASS_SECTIONS[x.k].ic} ${CLASS_SECTIONS[x.k].fa} — ${x.min} min: ${CLASS_SECTIONS[x.k].how}`).join('\n')}
 Target language: ${L}. Announce each section in Persian when it starts ("خب، حالا می‌ریم سراغ …"). Fill each section's time properly: if the material runs out early, go deeper (more examples, mini-stories, collocations, culture tips, recap); if time is short, prioritise the most useful items but never skip a section entirely. Keep track of time from the time hints you receive.`; }
+const COACH_ADAPT = `Respond only as JSON, with no tool calls. Do not start a lecture. Give one short teaching turn at a time, then wait. Teach the actual selected lesson through real situations, explain meaning, register and use in natural Persian, give one example, ask ONE question. If the student struggles, give a hint and a retry. If correct, acknowledge what worked, change the context. Revisit errors later. Use the board for examples. Close with a short role play and recap.
+{"heard":"student transcript or empty for typed input","say":"short spoken response without markup","board":null,"fix":null,"new_topic":""}
+When useful, board is {"title":"...","items":[{"en":"...","fa":"..."}]}. Only for a real error use fix={"wrong":"...","right":"...","why":"..."}.`;
 const RELAY_ADAPT = `
 === THIS CLASS RUNS AS A TURN-BASED VOICE CALL (no tools available) ===
 Each turn you receive the student's voice (audio) or a typed message. Reply ONLY with JSON:
@@ -606,10 +603,13 @@ async function relayStart(mode, ui) {
   catch (e) { Relay.noMic = true; toast('🎙 ' + micErrMsg(e) + ' — کلاس بدون میکروفون شروع می‌شود؛ معلم درس می‌دهد و تو جواب‌هایت را تایپ کن.', 9000); }
   const C = window.AudioContext || window.webkitAudioContext; Relay.ctx = new C(); try { await Relay.ctx.resume(); } catch { }
   if (mode === 'lesson' || mode === 'group') { try { LIVE_LESSON = await liveLessonText(); } catch { } }
-  Object.assign(Relay, { on: true, starting: false, mode, hist: [], ui, sys: livePrompt(mode) + TL_OVERRIDE() + RELAY_ADAPT + '\nFINAL RULE —' + langHint() });
+  Object.assign(Relay, { on: true, starting: false, mode, hist: [], queued: null, askPause: false, paused: false, ui, sys: livePrompt(mode) + TL_OVERRIDE() + (mode==='lesson' && classPlan().mode==='interactive' ? COACH_ADAPT : RELAY_ADAPT) + '\nFINAL RULE —' + langHint() });
   Live.started = Date.now(); Live.log = []; Live.mode = mode; ui.live(); ui.status('🧠 معلم دارد آماده می‌شود…'); relayMicBtn(true);
   Relay.timer = setInterval(() => { const s = Math.round((Date.now() - Live.started) / 1000); ui.clock?.(s); const L = todayLog(); L.min = (L.min || 0) + 1 / 60; L.live = (L.live || 0) + 1 / 60; if (s % 30 === 0) saveU(); }, 1000);
-  if (mode === 'lesson' || mode === 'group') { Relay.phase = 'teach'; relayTeach(RELAY_TEACH_START + langHint()); }
+  if (mode === 'lesson' && classPlan().mode==='interactive') {
+    Relay.phase='coach';
+    relayTurn({text:'Start now. Introduce the selected lesson and teach one practical expression, then ask a single question.'});
+  } else if (mode === 'lesson' || mode === 'group') { Relay.phase = 'teach'; relayTeach(RELAY_TEACH_START + langHint()); }
   else { Relay.phase = 'qa'; relayTurn({ text: '(The class starts now. Greet the student warmly and begin. This is PHASE 2 style: short interactive turns.)' }); }
 }
 function relayStop() {
@@ -647,9 +647,9 @@ async function relayTeach(first) {
 async function relayNewTopic(topic) {
   const ui = Relay.ui; Relay.busy = true; relayMicBtn(true, 'busy'); ui.status(`🧠 در حال طراحی درس کامل «${topic}» (واژه‌ها، افعال، جمله‌ها، اصطلاحات)…`);
   try { const k = await makeCustomPlan(topic); if (!Relay.on) return; const S = Object.assign(liveSel(), { custom: k, ws: '', gram: '', topic: null, focus: 'full' }); lsSet('zd:livesel:' + G.active, S);
-    LIVE_LESSON = await liveLessonText(); Relay.sys = livePrompt('lesson') + TL_OVERRIDE() + RELAY_ADAPT + '\nFINAL RULE —' + langHint(); Relay.hist = []; Relay.mode = 'lesson'; Live.started = Date.now();
+    LIVE_LESSON = await liveLessonText(); Relay.sys = livePrompt('lesson') + TL_OVERRIDE() + (classPlan().mode==='interactive' ? COACH_ADAPT : RELAY_ADAPT) + '\nFINAL RULE —' + langHint(); Relay.hist = []; Relay.mode = 'lesson'; Live.started = Date.now();
     const P = customPlans()[k]; toast(`✨ درس «${P.title_fa || topic}» آماده شد: ${faNum((P.bank || []).reduce((a, g) => a + (g.items || []).length, 0))} واژه، ${faNum((P.verbs || []).length)} فعل، ${faNum((P.sentences || []).length)} جمله، ${faNum((P.colloquial || []).length)} اصطلاح`, 6000);
-    Relay.busy = false; Relay.phase = 'teach'; Relay.turnId = (Relay.turnId || 0) + 1; stopSpeak(); relayTeach(RELAY_TEACH_START + langHint()); }
+    Relay.busy = false; Relay.phase = 'teach'; Relay.turnId = (Relay.turnId || 0) + 1; stopSpeak(); if(classPlan().mode==='interactive'){Relay.phase='coach';return relayTurn({text:'Begin this new topic now with one example and one question.'});} relayTeach(RELAY_TEACH_START + langHint()); }
   catch (e) { console.warn(e); Relay.busy = false; ui.status('طراحی درس انجام نشد؛ دوباره بگو.'); if (Relay.on) relayListen(); } }
 async function relayTurn(input) {
   if (!Relay.on) return; const ui = Relay.ui; Relay.busy = true; relayMicBtn(true, 'busy'); ui.status('🧠 معلم دارد فکر می‌کند…');
@@ -675,7 +675,7 @@ async function relayTurn(input) {
   if (Relay.on && !Relay.busy) relayListen();
 }
 async function relayListen() {
-  if (!Relay.on || Relay.busy) return; const ui = Relay.ui; stopSpeak();
+  if (!Relay.on || Relay.busy) return; const ui = Relay.ui; stopSpeak(); if(Relay.noMic)relayMicBtn(true,'idle');
   if (Relay.noMic) { ui.status('✍️ جوابت را در کادر پایین بنویس و بفرست.'); return; }
   try { Relay.stream?.getTracks().forEach(t => t.stop()); Relay.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { Relay.noMic = true; ui.status('✍️ ' + micErrMsg(e) + ' جوابت را بنویس.'); return; }
   if (!Relay.on) { Relay.stream.getTracks().forEach(t => t.stop()); return; }
