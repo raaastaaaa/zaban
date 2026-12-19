@@ -669,7 +669,7 @@ function router() {
   if (guestStudy && !G.users.length) addUser('مهمان', '🙂');
   if (!G.users.length || !G.active || !G.users.some(u => u.id === G.active)) { if (!G.users.length) return viewWelcome(); loadUser(G.users[0].id); }
   if (!U) loadUser(G.active);
-  if (!guestStudy && !U.online && !window.TEST_MODE && !/access_token|type=recovery/.test(location.hash)) return viewWelcome('in', true); // بدون حساب نمی‌شود وارد برنامه شد
+  if (!guestStudy && !U.online && !window.TEST_MODE && !/access_token|type=recovery/.test(location.hash)) return viewWelcome('in');
   routeGen++; const [r, ...args] = (location.hash.slice(1) || 'home').split('/');
   window._enCtx = ['unit', 'lesson', 'cards', 'quiz', 'exam', 'teach', 'talk', 'dialog', 'practice', 'sleep', 'myradio', 'grammar', 'gclass', 'verbs', 'path', 'course'].includes(r);
   if (['unit', 'lesson', 'cards', 'quiz', 'teach', 'talk', 'dialog', 'exam', 'practice', 'sleep', 'myradio'].includes(r) && args[0]) { const gu = unitById(decodeURIComponent(args[0])); if (!gu) { location.hash = 'home'; return; } if (gu.idx < 1000 && !isOpen(gu)) { toast(`این درس هنوز قفل است؛ اول درس قبلی را با نمرهٔ ${faNum(G.settings.passScore)} قبول شو.`); location.hash = 'home'; return; } }
@@ -704,15 +704,15 @@ function viewIntro(i = 0) {
   const end = () => { lsSet('zd:introSeen', 1); viewWelcome('in'); };
   $('#nx').onclick = () => i < INTRO.length - 1 ? viewIntro(i + 1) : end(); $('#sk') && ($('#sk').onclick = end);
 }
-function viewWelcome(tab = 'in', returning = false) {
-
-  if (returning) window._wReturning = true;
+function viewWelcome(tab = 'in') {
   $('#top').innerHTML = ''; $('nav.bottom').hidden = true;
   const up = tab === 'up';
   view().innerHTML = `<div class="auth">
   <div class="hero2"><img class="logo" src="icon-192.png" alt=""><div style="font-weight:800;font-size:15px;opacity:.9">آموزش زبان رستا</div><h2>انگلیسی را مثل یک گفتگوی واقعی یاد بگیر</h2>
   <span style="opacity:.85">معلم هوشمندی که با تو فارسی حرف می‌زند و قدم‌به‌قدم تا مکالمهٔ روان همراهت است.</span><button class="btn line sm" id="tourb" style="align-self:flex-start">امکانات برنامه را ببین ›</button></div>
-  <div class="form"><a class="btn wide" href="?guest=1#home" style="text-decoration:none">ورود مهمان</a><span class="small muted" style="text-align:center">بدون ایمیل و رمز وارد شو. پیشرفتت فقط در همین مرورگر می‌ماند.</span><div class="tabs"><button data-t="in" class="${up ? '' : 'on'}">ورود</button><button data-t="up" class="${up ? 'on' : ''}">ثبت‌نام</button></div>
+  <div class="form">
+  <a id="guest-login" class="btn wide" href="?guest=1#home" style="text-decoration:none">ورود مهمان</a>
+  <span class="small muted" style="text-align:center">بدون ایمیل و رمز وارد شو. پیشرفتت فقط در همین مرورگر می‌ماند.</span><div class="tabs"><button data-t="in" class="${up ? '' : 'on'}">ورود</button><button data-t="up" class="${up ? 'on' : ''}">ثبت‌نام</button></div>
   ${up ? `<label class="f">نام<input id="nm" class="in" placeholder="مثلاً رستا" maxlength="24" autocomplete="given-name"></label>
   <label class="f">نام کاربری (حروف انگلیسی کوچک، عدد و _)<input id="un" class="in" dir="ltr" maxlength="20" autocomplete="username" placeholder="rasta_eng"></label><span class="tiny muted" id="unh"></span>
   <label class="f">ایمیل (برای تأیید حساب)<input id="em" class="in" dir="ltr" type="email" autocomplete="email" placeholder="you@gmail.com"></label>` :
@@ -723,7 +723,6 @@ function viewWelcome(tab = 'in', returning = false) {
   <details><summary class="small">کد اتصال هوش مصنوعی دارم</summary><input id="cd" class="in" dir="ltr" placeholder="ZD1…" style="margin-top:6px"><span class="tiny muted">کد را از مدیر برنامه بگیر و اینجا بچسبان.</span></details>
   <button class="btn wide" id="go">${up ? 'ساخت حساب' : 'ورود'}</button>
   ${up ? '' : '<div class="row small" style="justify-content:space-between"><a href="javascript:void 0" id="fg">رمز را فراموش کرده‌ام</a><a href="javascript:void 0" id="ml">ورود با لینک ایمیل</a></div>'}
-  <button class="btn line wide" id="go2">فعلاً بدون حساب امتحان می‌کنم</button>
   <span class="tiny muted" style="text-align:center">${up ? 'بعد از ساخت حساب، یک ایمیل تأیید می‌آید؛ روی لینکش بزن تا حسابت فعال شود.' : 'حساب نداری؟ از برگهٔ «ثبت‌نام» بساز.'}</span></div></div>`;
   $$('.tabs button').forEach(b => b.onclick = () => viewWelcome(b.dataset.t)); $('#tourb').onclick = () => viewIntro(0);
   $('#eye').onclick = () => { const i = $('#pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#eye').textContent = show ? '🙈' : '👁'; $('#eye').title = show ? 'پنهان کردن رمز' : 'نمایش رمز'; };
@@ -732,7 +731,6 @@ function viewWelcome(tab = 'in', returning = false) {
   $$('.form input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && i.type !== 'checkbox') { e.preventDefault(); $('#go').click(); } }));
   let av = AVATARS[0]; $$('#av button').forEach(b => b.onclick = () => { $$('#av button').forEach(x => x.classList.remove('on')); b.classList.add('on'); av = b.dataset.a; });
   const code = () => { const c = $('#cd').value.trim(); if (!c) return true; try { useCode(c); toast('هوش مصنوعی وصل شد ✓'); return true; } catch { toast('کد اتصال درست نیست؛ دوباره کپی کن.'); return false; } };
-  $('#go2').remove();
   $('#ml') && ($('#ml').onclick = () => { if (!code()) return; if (!G.users.length) addUser('کاربر', AVATARS[0]); else if (!U) loadUser(G.active || G.users[0].id); window.loginSheet && loginSheet(p => { if (p?.display_name) { me().name = p.display_name; if (p.avatar) me().avatar = p.avatar; saveG('users'); } $('nav.bottom').hidden = false; go('home'); router(); }); });
   $('#fg') && ($('#fg').onclick = () => window.forgotPassword && forgotPassword($('#un').value.trim()));
   $('#go').onclick = async () => {
@@ -1746,7 +1744,7 @@ function applyTheme() { document.body.classList.toggle('nopron', !lsGet('zd:show
 
 /* ───────── شروع ───────── */
 applyTheme();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => { }); let reloaded = false; const hadCtl = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded || !hadCtl) return; reloaded = true; if (!/^#(teach|talk|exam|rooms|read|theater)/.test(location.hash)) location.reload(); }); }
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { }); let reloaded = false; const hadCtl = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded || !hadCtl) return; reloaded = true; if (!/^#(teach|talk|exam|rooms|read|theater)/.test(location.hash)) location.reload(); }); }
 try { navigator.storage?.persist?.(); } catch { } // جلوگیری از پاک شدن خودکار داده‌ها توسط مرورگر
 /* انتخاب زبان هدف (انگلیسی/عربی) و لهجه — برای هر کاربر جدا ذخیره می‌شود */
 document.addEventListener('click', e => {

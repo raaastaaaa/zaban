@@ -1,11 +1,25 @@
 /* زبان رستا — کار آفلاین و سرعت: پوستهٔ برنامه از حافظه باز می‌شود */
-const V = 'zd-v99';
+const V = 'zd-v100';
 const SHELL = ['./', 'index.html', 'styles.css', 'wsmeta.js', 'data.js', 'app.js', 'library.js', 'dict.js', 'extras.js', 'learn.js', 'leitner.js', 'news.js', 'lessons.js', 'book.js', 'audio.js', 'courses.js', 'listen.js', 'flash.js', 'workbook.js', 'story.js', 'tlcourse.js', 'dars.js', 'abc.js', 'vroom.js', 'live.js', 'supabase.js', 'online.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vazir-400.woff2', 'vazir-700.woff2', 'vazir-800.woff2', 'vazir-latin-400.woff2', 'vazir-latin-700.woff2', 'vazir-latin-800.woff2', 'lexend-400.woff2', 'lexend-600.woff2'];
-const grab = async (c, u, n = 3) => { for (let i = 0; i < n; i++) { try { const r = await fetch(new Request(u, { cache: 'reload' })); if (r.ok) { const b = await r.clone().blob(); if (b.size || /\/$/.test(u)) return c.put(u, r); } } catch { } } };
+// نام فایل در حافظه ثابت است تا درخواست‌های صفحه‌های قبلی هم نسخهٔ تازه را بگیرند.
+const grab = async (c, u, n = 3) => {
+  const login = u === 'app.js' || u === 'online.js';
+  const src = login ? u + '?v=100' : u;
+  for (let i = 0; i < n; i++) {
+    try {
+      const r = await fetch(new Request(src, { cache: 'reload' }));
+      if (!r.ok || !(await r.clone().blob()).size) continue;
+      if (login && !(await r.clone().text()).includes('guestStudy')) continue;
+      await c.put(u, r);
+      return;
+    } catch { }
+  }
+  if (login) throw new Error('Missing guest login script: ' + u);
+};
 // نصب نسخهٔ تازه فایل‌به‌فایل و با تکرار؛ اینترنت کند دیگر به‌روزرسانی را گیر نمی‌اندازد
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(async c => { const q = [...SHELL]; await Promise.all(Array.from({ length: 4 }, async () => { while (q.length) await grab(c, q.shift()); })); }).then(() => self.skipWaiting())); });
 const fromV = req => caches.open(V).then(c => c.match(req, { ignoreSearch: true })); // فقط از حافظهٔ همین نسخه (نه نسخه‌های قدیمی)
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'zd-media').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && /^zd-v\d+$/.test(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
