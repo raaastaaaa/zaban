@@ -16,7 +16,7 @@ function addDictWord(e) {
 }
 routes.dict = (q = '') => {
   setTop('دیکشنری'); const v = view();
-  v.innerHTML = `<div class="stack"><div class="card stack"><div class="row" style="flex-wrap:nowrap"><input id="dq" class="in grow" dir="auto" placeholder="واژه یا عبارت انگلیسی، یا معنی فارسی…" value="${esc(q)}" autocomplete="off"><span id="dm"></span><button class="btn" id="dg">جستجو</button></div><div id="sug" class="row small"></div></div><div id="dr"></div></div>`;
+  v.innerHTML = `<div class="stack"><div class="card stack"><div class="row" style="flex-wrap:nowrap"><input id="dq" class="in grow" dir="auto" placeholder="واژه یا عبارت انگلیسی، یا معنی فارسی…" value="${esc(q)}" autocomplete="off"><span id="dm"></span><button class="btn" id="dg">جستجو</button></div><div id="sug" class="row small"></div></div><div id="dict-dual"></div><div id="dr"></div></div>`;
   const inp = $('#dq'), sug = $('#sug');
   const showHist = () => { const h = dictHist(); sug.innerHTML = h.length ? `<span class="muted">اخیر:</span>${h.slice(0, 12).map(w => `<button class="pill" data-w="${esc(w)}">${esc(w)}</button>`).join('')}` : '<span class="muted">مثلاً: get, take off, interview, «تجربه»</span>'; bindPills(); };
   const bindPills = () => $$('[data-w]', sug).forEach(b => b.onclick = () => { inp.value = b.dataset.w; search(); });
@@ -26,8 +26,8 @@ routes.dict = (q = '') => {
   $('#dm').append(micButton(t => { inp.value = t; search(); }));
   const search = async () => {
     const w = inp.value.trim(); if (!w) return; const out = $('#dr');
-    if (/[؀-ۿ]/.test(w)) return faSearch(w, out);
-    const key = 'dict:' + w.toLowerCase(); let e = await idb.get(key);
+    if (/[؀-ۿ]/.test(w)) { $('#dict-dual').replaceChildren();return faSearch(w, out); }
+    RastaAccent.mount($('#dict-dual'),w); const key = 'dict:' + w.toLowerCase(); let e = await idb.get(key);
     if (!e) {
       if (needAI(out)) return; out.innerHTML = loading('در حال آماده کردن مدخل کامل «' + w + '»…');
       try {
@@ -51,7 +51,6 @@ routes.dict = (q = '') => {
     const list = (title, arr, f) => arr?.length ? `<div class="card stack"><b>${title}</b>${arr.map(f).join('')}</div>` : '';
     out.innerHTML = `<div class="stack">
     <div class="card stack"><div class="row"><b class="en grow" style="font-size:28px">${esc(e.word)}</b><span class="pill acc">${esc(e.cefr || '')}</span><span class="pill">${esc({ 'very common': 'بسیار پرکاربرد', common: 'پرکاربرد', 'less common': 'کم‌کاربردتر' }[e.frequency] || e.frequency || '')}</span></div>
-    <div class="row"><button class="btn ghost sm" id="us">🇺🇸 <span class="en">/${esc(e.ipa_us)}/</span></button><button class="btn ghost sm" id="uk">🇬🇧 <span class="en">/${esc(e.ipa_uk)}/</span></button></div>
     ${e.forms ? `<div class="small"><b>صورت‌ها:</b> <span class="en">${esc(e.forms)}</span></div>` : ''}
     <div class="row"><button class="btn sm" id="add">+ افزودن به فلش‌کارت</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.ldoceonline.com/dictionary/${encodeURIComponent(e.word.toLowerCase().replace(/\s+/g, '-'))}">باز کردن در لانگمن ↗</a><a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.oxfordlearnersdictionaries.com/search/english/?q=${encodeURIComponent(e.word)}">آکسفورد ↗</a><button class="btn line sm" id="re">ساخت دوباره</button></div></div>
     ${e.senses.map((s, i) => `<div class="card stack"><div class="row"><span class="pill mark">${faNum(i + 1)}</span><span class="pill">${esc(s.pos)}</span>${s.register ? `<span class="pill">${esc(s.register)}</span>` : ''}${s.grammar ? `<span class="en small muted">${esc(s.grammar)}</span>` : ''}</div><div class="en">${esc(s.def)}</div><b>${esc(s.fa)}</b>${(s.examples || []).map(x => `<div class="row small" style="flex-wrap:nowrap"><button class="icon-btn" style="width:30px;height:30px" data-say="${esc(x.en)}">${I.spk}</button><div><span class="en">${esc(x.en)}</span><br><span class="muted">${esc(x.fa)}</span></div></div>`).join('')}</div>`).join('')}
@@ -62,12 +61,12 @@ routes.dict = (q = '') => {
     ${(e.synonyms?.length || e.antonyms?.length) ? `<div class="card stack small">${e.synonyms?.length ? `<div><b>هم‌معنی:</b> ${e.synonyms.map(x => `<button class="pill acc en" data-w="${esc(x)}">${esc(x)}</button>`).join(' ')}</div>` : ''}${e.antonyms?.length ? `<div><b>متضاد:</b> ${e.antonyms.map(x => `<button class="pill en" data-w="${esc(x)}">${esc(x)}</button>`).join(' ')}</div>` : ''}</div>` : ''}
     ${e.usage ? `<div class="notice soft small"><b>نکتهٔ کاربرد:</b> ${esc(e.usage)}</div>` : ''}
     ${e.mistakes?.length ? `<div class="card stack small"><b>اشتباه‌های رایج فارسی‌زبان‌ها</b><ul class="list">${e.mistakes.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}</div>`;
-    $('#us').onclick = () => acc(e.word, 'US'); $('#uk').onclick = () => acc(e.word, 'UK');
+    RastaAccent.mount($('#dict-dual'),e.word,e);
     $$('[data-say]', out).forEach(b => b.onclick = () => say(b.dataset.say, 'en', 'calm', b));
     $$('[data-w]', out).forEach(b => b.onclick = () => { inp.value = b.dataset.w; search(); });
     $('#add').onclick = () => { addDictWord(e); toast('به فلش‌کارت‌ها اضافه شد.'); };
     $('#re').onclick = async () => { await idb.del('dict:' + e.word.toLowerCase()); await idb.del('dict:' + inp.value.trim().toLowerCase()); search(); };
-    say(e.word, 'en', 'calm');
+
   };
   if (q) search(); else { showHist(); const pool = [...ALL_UNITS, ...WS_UNITS].filter(u => isOpen(u)).flatMap(u => unitWords(u)); const d = new Date(); const w = pool[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % Math.max(1, pool.length)];
     if (w) $('#dr').innerHTML = `<div class="card stack"><span class="pill mark" style="align-self:flex-start">واژهٔ امروز</span><b class="en" style="font-size:24px">${esc(w.w)}</b><span class="en muted">/${esc(w.ipa)}/</span><span>${esc(w.fa)}</span><span class="en small">${esc(w.ex || '')}</span><button class="btn ghost sm" id="wod">مدخل کامل</button></div>`, $('#wod').onclick = () => { inp.value = w.w; search(); }; }

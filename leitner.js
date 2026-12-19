@@ -40,24 +40,27 @@ new MutationObserver(() => { if (/^#read\//.test(location.hash) && U) highlightL
 
 /* ───── پنل دیکشنری پایین صفحه (برای هر واژهٔ متن) ───── */
 async function wordPanel(word, ctx) {
-  const lw = word.toLowerCase().replace(/[’']s$/, ''); stopSpeak();
+  const lw = word.toLowerCase().replace(/’/g,`'`); stopSpeak();
   const bg = sheet(`<div class="stack"><div class="row" style="flex-wrap:nowrap"><b class="en grow" style="font-size:24px">${esc(word)}</b><a class="btn ghost sm" href="#dict/${encodeURIComponent(lw)}" onclick="this.closest('.sheet-bg').remove()">مدخل کامل</a></div>
-  <div class="row"><button class="btn ghost sm" id="us">🇺🇸 <span class="en" id="ipaus">US</span></button><button class="btn ghost sm" id="uk">🇬🇧 <span class="en" id="ipauk">UK</span></button></div>
+  <div id="accent-compare"></div>
   <div class="tabs"><button class="on" data-t="fa">انگلیسی به فارسی</button><button data-t="en">انگلیسی به انگلیسی</button></div><div id="wb">${loading('معنی…')}</div>
   <div class="grid2"><button class="btn" id="lt">+ جعبهٔ لایتنر</button><a class="btn line" target="_blank" rel="noopener" href="https://www.ldoceonline.com/dictionary/${encodeURIComponent(lw)}">لانگمن ↗</a></div></div>`);
-  const acc = a => { const k = G.settings.accent; G.settings.accent = a; say(lw, 'en', 'calm').finally(() => G.settings.accent = k); };
-  $('#us', bg).onclick = () => acc('US'); $('#uk', bg).onclick = () => acc('UK'); acc(G.settings.accent);
+  const compare=$('#accent-compare',bg);RastaAccent.mount(compare,word);
   let e = await idb.get('dict2:' + lw); let tab = 'fa';
-  const show = () => { if (!e) return; $('#ipaus', bg).textContent = '/' + (e.ipa_us || '') + '/'; $('#ipauk', bg).textContent = '/' + (e.ipa_uk || '') + '/';
+  const show = () => { if (!e) return; RastaAccent.mount(compare,word,e);
     const li = (t, arr) => arr?.length ? `<div class="small"><b>${t}:</b> ${arr.map(x => `<span class="pill en" data-say="${esc(x.en || x)}">${esc(x.en || x)}</span>${x.fa ? ` <span class="muted">${esc(x.fa)}</span>` : ''}`).join(' · ')}</div>` : '';
     $('#wb', bg).innerHTML = (e.forms ? `<div class="small en muted">(${esc(e.forms)})</div>` : '') + (e.senses || []).slice(0, 6).map((s, i) => `<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="pill">${esc(s.pos || '')}</span> ${tab === 'fa' ? `<b>${esc(s.fa)}</b>` : `<span class="en">${esc(s.def)}</span>`}${(s.examples || []).slice(0, 2).map(x => `<div class="en" style="cursor:pointer" data-say="${esc(x.en)}">🔊 ${esc(x.en)}</div>${x.fa ? `<div class="muted">${esc(x.fa)}</div>` : ''}`).join('')}</div>`).join('')
       + li('مترادف', e.synonyms) + li('متضاد', e.antonyms) + li('ترکیب‌ها و جمله‌بندی‌های رایج', e.collocations) + (e.register ? `<div class="small">🧭 ${esc(e.register)}</div>` : '');
     $$('[data-say]', $('#wb', bg)).forEach(x => x.onclick = () => say(x.dataset.say, 'en', 'calm')); };
   $$('.tabs button', bg).forEach(b => b.onclick = () => { $$('.tabs button', bg).forEach(x => x.classList.toggle('on', x === b)); tab = b.dataset.t; show(); });
+  if (!e && lw==='umbrella') e={word:'umbrella',senses:[{pos:'noun',fa:'چتر',def:'A cover you hold over your head to keep off rain or sunlight.',examples:[{en:'Is this your umbrella?',fa:'این چتر توئه؟'}]}]};
   if (e) show(); else {
     const local = ALL_UNITS.concat(WS_UNITS).flatMap(u => unitWords(u)).find(w => w.w.toLowerCase() === lw);
-    if (!hasAI() && !firstKeyed()) { $('#wb', bg).innerHTML = local ? `<b>${esc(local.fa)}</b>` : '<span class="small muted">معنی این واژه به اینترنت نیاز دارد؛ وصل شو و دوباره بزن.</span>'; }
-    else try { e = await ai({ max: 1500, temp: 0.2, system: 'Accurate learner dictionary for Persian speakers.', messages: [{ role: 'user', content: `Word "${lw}"${ctx ? ` as used in: "${ctx}"` : ''}. JSON {"word":"base form","ipa_us":"","ipa_uk":"","forms":"e.g. go / went / gone or plural","senses":[{"pos":"","posKey":"n|v|adj|adv|phr|prep","def":"simple English definition","fa":"Persian","examples":[{"en":"","fa":""},{"en":"","fa":""}]}],"synonyms":[{"en":"","fa":""}],"antonyms":[{"en":"","fa":""}],"collocations":[{"en":"common phrase/pattern with this word","fa":""}],"register":"Persian note: formal/informal/slang usage and when to use it"} — up to 4 senses, the sense used in the context first; 2 natural examples per sense; up to 5 synonyms, antonyms and collocations.` }] }); if (e?.word) { await idb.set('dict2:' + lw, e); show(); } } catch (err) { aiErr(err); }
+    if (guestStudy || (!hasAI() && !firstKeyed())) {
+      if(local){e={word:lw,senses:[{fa:local.fa,def:local.ex||lw,pos:local.pos,examples:local.ex?[{en:local.ex}]:[]}]};show();}
+      else $('#wb',bg).textContent='معنی آفلاین پیدا نشد. برای تعریف انگلیسی روی لینک فرهنگ لغت بزن.';
+    }
+    else try { e = await ai({ max: 1500, temp: 0.2, system: 'Accurate learner dictionary for Persian speakers.', messages: [{ role: 'user', content: `Word "${lw}"${ctx ? ` as used in: "${ctx}"` : ''}. JSON {"word":"base form","ipa_us":"","ipa_uk":"","forms":"e.g. go / went / gone or plural","senses":[{"pos":"","posKey":"n|v|adj|adv|phr|prep","def":"simple English definition","fa":"Persian","examples":[{"en":"","fa":""},{"en":"","fa":""}]}],"synonyms":[{"en":"","fa":""}],"antonyms":[{"en":"","fa":""}],"collocations":[{"en":"common phrase/pattern with this word","fa":""}],"register":"Persian note: formal/informal/slang usage and when to use it"} — up to 4 senses, the sense used in the context first; 2 natural examples per sense; up to 5 synonyms, antonyms and collocations.` }] }); if (e?.word) { await idb.set('dict2:' + lw, e); show(); } } catch (err) { $('#wb',bg).textContent='معنی آنلاین در دسترس نیست. تلفظ هر دو لهجه را می‌تونی بالاتر ببینی.'; }
   }
   $('#lt', bg).onclick = () => { if (e) addDictWord(e); else addDictWord({ word: lw, senses: [{ fa: '—' }] }); LMAP = null; toast('به جعبهٔ لایتنر اضافه شد (قرمز = کارت تازه).'); bg.remove(); if (/^#read\//.test(location.hash)) highlightLeitner(view()); };
 }

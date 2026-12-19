@@ -61,7 +61,7 @@ const RastaVoice = (() => {
   let call=null;
   function stop(message='کلاس تمام شد.') {
     const c=call;if(!c)return;
-    call=null;
+    call=null; c.director?.close();
     clearTimeout(c.watch);clearInterval(c.clock);clearInterval(c.access);
     c.abort.abort();c.stream?.getTracks().forEach(t=>t.stop());
     c.dc?.close();c.pc.close();c.player.pause();c.player.srcObject=null;c.player.remove();
@@ -69,14 +69,10 @@ const RastaVoice = (() => {
     c.ui.idle();c.ui.status(message);
   }
   function stopOnExit(){stop();}
-  const send=(dc,data)=>dc.send(JSON.stringify(data));
   function typed(t) {
     const c=call;
-    if(!c||c.dc?.readyState!=='open'||!t)return false;
-    if(c.talking)send(c.dc,{type:'response.cancel'});
-    send(c.dc,{type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text:t}]}});
-    send(c.dc,{type:'response.create'});
-    c.ui.say('me',t);c.ui.say('end');return true;
+    if(!t||!c?.director||c.dc?.readyState!=='open')return false;
+    c.director.typed(t);return true;
   }
   async function start(ui) {
     if(call || isGuestClass())return;
@@ -92,6 +88,8 @@ const RastaVoice = (() => {
       const lesson=await liveLessonText();
       if(c!==call)return;
       if(!lesson)return stop('متن درس دریافت نشد. دوباره تلاش کن.');
+      const plan=await teachingPlan(lesson);
+      if(call!==c)return;
       BGP.stop();stopSpeak();
       try{
         const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
@@ -113,23 +111,13 @@ const RastaVoice = (() => {
         const start=Date.now();
         c.clock=setInterval(()=>ui.clock(Math.floor((Date.now()-start)/1000)),1000);
         c.access=setInterval(async()=>{const ok=await classAccess().catch(()=>false);if(c===call&&!ok)stop('دسترسی کلاس تأیید نشد.');},60000);
-        send(dc,{type:'response.create',response:{instructions:'Begin this lesson now in conversational Persian. Teach one expression with a realistic example. Ask one question and wait.'}});
+        c.director=lessonDirector(dc,ui,plan,message=>{if(c===call)stop(message)});
+        c.director.begin();
       };
       dc.onmessage=({data})=>{
-        if(call!==c)return;
-        let m;try{m=JSON.parse(data);}catch{return;}
-        if(m.type==='response.created')c.talking=true;
-        if(m.type==='response.output_audio_transcript.delta')ui.say('t',m.delta);
-        if(m.type==='response.output_audio_transcript.done')ui.say('end');
-        if(m.type==='response.done'){
-          c.talking=false;ui.say('end');
-          if(m.response?.status==='failed')stop('پاسخ صوتی آماده نشد. اعتبار API و اتصال سرور رو بررسی کن.');
-        }
-        if(m.type==='input_audio_buffer.speech_started')ui.status('گوش می‌دم…');
-        if(m.type==='input_audio_buffer.speech_stopped')ui.status('پاسخت رو بررسی می‌کنم…');
-        if(m.type==='output_audio_buffer.started'){ui.speaking(true);ui.status('معلم صحبت می‌کنه…');}
-        if(m.type==='output_audio_buffer.stopped'){ui.speaking(false);ui.status(c.stream?'نوبت توئه. صحبت کن یا بنویس.':'جوابت رو بنویس.');}
-        if(m.type==='error' && !['response_cancel_not_active'].includes(m.error?.code))ui.status('خطا در پاسخ معلم. دوباره امتحان کن.');
+        if(c!==call||!c.director)return;
+        let m;try{m=JSON.parse(data)}catch{return}
+        c.director.onmessage(m);
       };
       const offer=await c.pc.createOffer();await c.pc.setLocalDescription(offer);
       const response=await fetch(SB_URL+'/functions/v1/rasta-class',{method:'POST',signal:c.abort.signal,headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+s.access_token},
@@ -143,6 +131,6 @@ const RastaVoice = (() => {
       await c.pc.setRemoteDescription({type:'answer',sdp:await response.text()});
     }catch{if(call===c)stop('اتصال به کلاس برقرار نشد. دوباره امتحان کن.');}
   }
-  return {start,stop,typed,get active(){return !!call;}};
+  return {start,stop,typed,mode(m){call?.director?.mode(m)},get active(){return !!call;}};
 })();
 

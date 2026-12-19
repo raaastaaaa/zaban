@@ -337,7 +337,7 @@ routes.live = (mode = 'lesson') => classGate(() => {
     <ol class="small gpt-steps"><li>اگر خواستی، پایین همین صفحه انتخاب کن چه چیزی یاد بگیری (درس، واژه، گرامر یا موضوع دلخواه).</li><li>دکمهٔ سبز را بزن؛ طرح کامل درس کپی می‌شود و ChatGPT باز می‌شود.</li><li>در ChatGPT نگه دار و «Paste / چسباندن» را بزن و بفرست.</li><li>بعد دکمهٔ حالت صوتی 🎙 (کنار جای نوشتن) را بزن و حرف بزن. غلط‌های نوشتاری‌ات را با خط‌خوردگی ❌ و شکل درست ✅ تصحیح می‌کند.</li></ol>
     <div class="row"><button class="btn" id="gpt">🚀 شروع کلاس در ChatGPT</button>${navigator.share ? '<button class="btn line sm" id="gpts">📤 فرستادن مستقیم</button>' : ''}<button class="btn line sm" id="gptc">👁 دیدن و کپی دستی</button></div>
     <span class="tiny muted">${mode === 'group' ? 'برای کلاس گروهی: یک نفر ChatGPT را روی بلندگو باز کند و همه کنار هم باشید؛ هر کس قبل از حرف زدن اسمش را بگوید.' : 'برنامهٔ امروز، اشتباه‌های قبلی و حافظهٔ کلاس‌هایت هم به ChatGPT داده می‌شود.'}</span></div>
-  <div class="live-card"><div class="live-av" id="lav"><span>👩‍🏫</span><i></i></div><b id="lst">${esc(G.settings.teacher)} آماده است</b><span class="small" id="lclk">${faNum(Math.round(L.live || 0))} دقیقه کلاس زندهٔ امروز</span>
+  <div class="live-card"><div class="live-av" id="lav"><span>👨‍🏫</span><i></i></div><b id="lst">${esc(G.settings.teacher)} آماده است</b><span class="small" id="lclk">${faNum(Math.round(L.live || 0))} دقیقه کلاس زندهٔ امروز</span>
     <div class="seg eng-seg" id="leng">${[...(mode==='lesson' ? [['openai','OpenAI']] : []), ['relay', '🎧 بدون فیلترشکن'], ['gemini', '✨ زنده (VPN)'], ['gpt', '🤖 ChatGPT']].map(([k, t]) => `<button data-v="${k}" class="${(G.settings.liveEngine || 'gemini') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="eng-hint tiny" id="lenh"></div>
     <button class="btn line" id="lrmic" hidden>🎤 حرف بزن</button><button class="btn" id="lrgo" hidden>▶ ادامهٔ درس</button>
@@ -345,7 +345,7 @@ routes.live = (mode = 'lesson') => classGate(() => {
     <span class="tiny">صدای معلم با هوش مصنوعی تولید می‌شود. در کلاس OpenAI صدای میکروفون و پیام‌ها برای پاسخ به OpenAI ارسال می‌شن.</span></div>
   <div class="row small" style="justify-content:space-between;gap:6px"><span>زبان آموزش معلم:</span><div class="seg" id="ltl">${[['fa', '🇮🇷 فارسی'], ['mix', 'نیمه‌نیمه'], ['en', '🇬🇧 بیشتر انگلیسی']].map(([k, t]) => `<button data-v="${k}" class="${(G.settings.teachLang || 'fa') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
   <div class="card stack cd-card" id="cdcard"><div class="row" style="justify-content:space-between;gap:6px"><b>🧭 طراحی کلاس</b><span class="pill acc" id="cdtot"></span></div>
-    <div class="seg" id="cdmode"><button data-v="interactive">🙋 تعاملی (پرسش و پاسخ)</button><button data-v="lecture">🎧 تک‌گویی (فقط گوش می‌دهم)</button></div>
+    <div class="seg" id="cdmode"><button data-v="interactive">🙋 تعاملی (پرسش و پاسخ)</button><button data-v="lecture">🎧 فقط گوش می‌دم</button></div>
     <span class="tiny muted" id="cdmodeh"></span>
     <div class="cd-secs" id="cdsecs"></div>
     <div class="row" style="gap:6px;flex-wrap:wrap"><span class="tiny muted">قالب‌های آماده:</span>${[['quick', '⚡ ۲۰ دقیقه'], ['std', '📚 ۶۰ دقیقه'], ['deep', '🏆 ۹۰ دقیقهٔ عمیق'], ['conv', '💬 فقط مکالمه'], ['vocab', '🗂️ فقط واژه']].map(([k, t]) => `<button class="pill" data-cdp="${k}">${t}</button>`).join('')}</div></div>
@@ -457,8 +457,9 @@ routes.live = (mode = 'lesson') => classGate(() => {
   }
   $('#lgn') && ($('#lgn').onchange = e => { lsSet('zd:group:' + G.active, e.target.value.trim()); seats(); });
   const drawCD = () => { const CP = classPlan(); $('#cdtot').textContent = `${faNum(CP.total)} دقیقه`; $$('#cdmode button').forEach(b => b.classList.toggle('on', b.dataset.v === CP.mode));
-    $('#cdmodeh').textContent = CP.mode === 'lecture' ? 'معلم کل درس را کامل و پیوسته توضیح می‌دهد؛ وسط کار سؤالی از تو نمی‌پرسد. هر وقت خواستی «✋ سؤال دارم» را بزن.' : 'معلم درس می‌دهد و هر چند مورد یک سؤال کوتاه می‌پرسد تا فعال بمانی؛ تمرین و نقش‌آفرینی دوطرفه است.';
+    $('#cdmodeh').textContent = CP.mode === 'lecture' ? 'با معلم OpenAI درس پیوسته پخش می‌شه. برای پرسیدن سؤال حرف بزن یا بنویس. می‌تونی بگی «بیا تعاملی کار کنیم».' : 'بعد از توضیح و مثال، نوبت تمرین تو می‌شه. هر وقت خواستی بگو «فقط می‌خوام گوش بدم».';
     $('#cdsecs').innerHTML = CP.secs.map(x => `<div class="cd-sec${x.on ? '' : ' off'}" data-k="${x.k}"><label class="row" style="gap:6px"><input type="checkbox" data-on="${x.k}" ${x.on ? 'checked' : ''}><span>${CLASS_SECTIONS[x.k].ic} ${CLASS_SECTIONS[x.k].fa}</span></label><div class="row" style="gap:4px"><button class="mini" data-d="${x.k}">−</button><b class="cd-min">${faNum(x.min)}′</b><button class="mini" data-i="${x.k}">+</button></div></div>`).join(''); };
+  window.rastaModeChanged = m=>{savePlan({mode:m});drawCD();};
   const PRESETS = { quick: { mode: 'interactive', min: { warm: 1, vocab: 7, verbs: 2, sent: 3, gram: 2, conv: 2, prac: 2, quiz: 1, recap: 0 }, on: { recap: false } }, std: { min: Object.fromEntries(CLASS_ORDER.map(k => [k, CLASS_SECTIONS[k].def])), on: {} }, deep: { min: { warm: 3, vocab: 30, verbs: 12, sent: 15, gram: 10, conv: 10, prac: 5, quiz: 3, recap: 2 }, on: {} }, conv: { min: { warm: 2, vocab: 5, verbs: 0, sent: 10, gram: 0, conv: 25, prac: 10, quiz: 3, recap: 2 }, on: { verbs: false, gram: false } }, vocab: { min: { warm: 2, vocab: 35, verbs: 0, sent: 5, gram: 0, conv: 0, prac: 10, quiz: 5, recap: 2 }, on: { verbs: false, gram: false, conv: false } } };
   $('#cdcard').onclick = e => { const b = e.target.closest('button, input'); if (!b) return; const P = U.classPlan || (U.classPlan = {}); P.min = P.min || {}; P.on = P.on || {};
     if (b.dataset.v && b.closest('#cdmode')) P.mode = b.dataset.v;
@@ -466,7 +467,7 @@ routes.live = (mode = 'lesson') => classGate(() => {
     else if (b.dataset.i) P.min[b.dataset.i] = Math.min(60, (P.min[b.dataset.i] ?? CLASS_SECTIONS[b.dataset.i].def) + (b.dataset.i === 'vocab' ? 5 : 1));
     else if (b.dataset.d) P.min[b.dataset.d] = Math.max(0, (P.min[b.dataset.d] ?? CLASS_SECTIONS[b.dataset.d].def) - (b.dataset.d === 'vocab' ? 5 : 1));
     else if (b.dataset.on) P.on[b.dataset.on] = b.checked;
-    saveU(); drawCD(); if (Live.on || Relay.on) toast('از کلاس بعد اعمال می‌شود.'); };
+    saveU(); drawCD(); if (RastaVoice.active&&b.closest('#cdmode')) RastaVoice.mode(P.mode); if (Live.on || Relay.on) toast('از کلاس بعد اعمال می‌شود.'); };
   drawCD();
   $('#ltl').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.settings.teachLang = b.dataset.v; saveG('settings'); $$('#ltl button').forEach(x => x.classList.toggle('on', x === b)); toast(Live.on ? 'از کلاس بعد اعمال می‌شود.' : 'ذخیره شد.'); };
   $('#lcm').onchange = e => lsSet('zd:callme:' + G.active, e.target.value.trim());
@@ -480,7 +481,7 @@ routes.live = (mode = 'lesson') => classGate(() => {
     if (typedToTeacher(n, msg)) i.value = ''; };
   $('#ltb').onclick = sendTyped; $('#lti').onkeydown = e => { if (e.key === 'Enter') sendTyped(); };
   const engine = () => mode==='lesson' ? (G.settings.classEngine || 'openai') : (G.settings.liveEngine || 'relay');
-  const ENG_HINT = { openai:'کلاس تعاملی با OpenAI، با پاسخ صوتی یا تایپی و تمرین متناسب با جوابت.', relay: '🇮🇷 مخصوص داخل ایران: بدون فیلترشکن کار می‌کند؛ صدای طبیعی فارسی، نوبتی (بعد از هر حرف چند ثانیه مکث).', gemini: '🌍 مخصوص خارج از ایران (یا داخل ایران با فیلترشکن Global): تماس صوتی واقعاً هم‌زمان و بی‌مکث؛ کلاس گروهی از راه دور هم فقط با این است.', gpt: '🤖 در اپ ChatGPT (رایگان، هر جای دنیا که ChatGPT باز شود)؛ تخته و تصحیح قرمز داخل برنامه را ندارد.' };
+  const ENG_HINT = { openai:'معلم هوش مصنوعی با صدای مرد و تلفظ آمریکایی. هر وقت خواستی حرف بزن یا سؤالت رو بنویس.', relay: '🇮🇷 مخصوص داخل ایران: بدون فیلترشکن کار می‌کند؛ صدای طبیعی فارسی، نوبتی (بعد از هر حرف چند ثانیه مکث).', gemini: '🌍 مخصوص خارج از ایران (یا داخل ایران با فیلترشکن Global): تماس صوتی واقعاً هم‌زمان و بی‌مکث؛ کلاس گروهی از راه دور هم فقط با این است.', gpt: '🤖 در اپ ChatGPT (رایگان، هر جای دنیا که ChatGPT باز شود)؛ تخته و تصحیح قرمز داخل برنامه را ندارد.' };
   const drawEng = () => { $('#lenh') && ($('#lenh').innerHTML = `${ENG_HINT[engine()] || ''}<br><span class="muted">${inIran() ? 'به نظر می‌رسد در ایران هستی → «🎧 بدون فیلترشکن» پیشنهاد می‌شود.' : 'به نظر می‌رسد خارج از ایران هستی → «✨ زنده» پیشنهاد می‌شود.'}</span>`); $$('#leng button').forEach(b => b.classList.toggle('on', b.dataset.v === engine())); $('#lgpt').hidden = engine() !== 'gpt'; if(engine()==='openai') $('#lenh').textContent=ENG_HINT.openai; if (!Live.on && !Relay.on && !RastaVoice.active) $('#lgo').textContent = engine() === 'gpt' ? '🤖 شروع کلاس با ChatGPT' : '📞 شروع کلاس'; };
   $('#leng').onclick = e => { const b = e.target.closest('button'); if (!b || RastaVoice.active || Live.on || Live.starting || Relay.on) return; G.settings[mode==='lesson'?'classEngine':'liveEngine'] = b.dataset.v; saveG('settings'); drawEng(); };
   drawEng(); const idle0 = ui.idle; ui.idle = () => { idle0(); drawEng(); };

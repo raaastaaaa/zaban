@@ -1,7 +1,7 @@
 const INTRO_PRACTICE=[
   {
     "title": "اولین صبح در آموزشگاه",
-    "talk": "سلام، به کلاس اول رستا خوش اومدی! امروز قراره سلام و احوالپرسی رو یاد بگیریم. تا آخر این درس، می‌تونی سرِ صحبت رو با یه نفر باز کنی، خودت رو معرفی کنی و موقع رفتن، طبیعی خداحافظی کنی.\nتصور کن ساعت نُهِ صبحه. تازه وارد آموزشگاه شدی. پشت میز پذیرش، یه نفر با لبخند بهت می‌گه، Good morning! یعنی صبح بخیر. همین دو کلمه برای شروع یه گفت‌وگوی مؤدبانه کافیه. تو هم می‌تونی با همون لحن جواب بدی، Good morning!\nحالا ساعت شش عصره و دوباره همون آدم رو می‌بینی. این بار چی می‌گی؟",
+    "talk": "سلام، به کلاس اول رَستا خوش اومدی! امروز قراره سلام و احوالپرسی رو یاد بگیریم. تا آخر این درس، می‌تونی سرِ صحبت رو با یه نفر باز کنی، خودت رو معرفی کنی و موقع رفتن، طبیعی خداحافظی کنی.\nتصور کن ساعت نُهِ صبحه. تازه وارد آموزشگاه شدی. پشت میز پذیرش، یه نفر با لبخند بهت می‌گه، Good morning! یعنی صبح بخیر. همین دو کلمه برای شروع یه گفت‌وگوی مؤدبانه کافیه. تو هم می‌تونی با همون لحن جواب بدی، Good morning!\nحالا ساعت شش عصره و دوباره همون آدم رو می‌بینی. این بار چی می‌گی؟",
     "choices": [
       "Good night!",
       "Good evening!",
@@ -88,21 +88,15 @@ routes.helloPractice = async () => {
   const part = INTRO_PRACTICE;
   setTop('درس اول · سلام و آشنایی',true);
   const v=view();
-  let idx=0, voice=null, run=0, hasAudio=false;
-  const cancel=()=>{run++;voice?.pause();voice=null;};
-  addEventListener('hashchange',cancel,{once:true});
-  if(location.hostname==='127.0.0.1'){
-    hasAudio=await fetch('voice-new/hello/ready.json',{cache:'no-store'}).then(r=>r.ok).catch(()=>false);
-    if(!location.hash.startsWith('#helloPractice'))return;
-  }
+  let idx=0;
   function show() {
-    cancel();
+    
     const x=part[idx];
     v.innerHTML=`<div class="stack">
       <div class="today stack"><span>انگلیسی مقدماتی · بخش ${faNum(idx+1)} از ${faNum(part.length)}</span>
       <b style="font-size:21px">${esc(x.title)}</b>
       <a href="class-01.html" class="btn wide" style="text-decoration:none">پخش کلاس اول انگلیسی · سلام و آشنایی</a><progress style="width:100%" value="${idx+1}" max="${part.length}"></progress></div>
-      <div class="card stack">${hasAudio?'<span class="small muted">گوینده با هوش مصنوعی ساخته شده.</span><button class="btn" id="hear">پخش توضیح معلم</button>':''}
+      <div class="card stack">
       ${x.talk.split('\n').map(t=>`<p style="line-height:2;margin:0">${bidi(t)}</p>`).join('')}</div>
       <div class="card stack"><b>اول با صدای بلند جواب بده، بعد انتخاب کن.</b>
       ${x.choices.map((t,i)=>`<button class="btn line" dir="auto" data-choice="${i}">${esc(t)}</button>`).join('')}
@@ -110,21 +104,8 @@ routes.helloPractice = async () => {
       <div class="row"><button id="prev" class="btn line" ${idx===0?'disabled':''}>قبلی</button>
       <button id="next" class="btn grow" disabled>${idx<part.length-1?'تمرین بعدی':'پایان درس'}</button></div>
       <a class="btn ghost" href="#unit/hello">برگشت به درس اول</a></div>`;
-    const play=kind=>{
-      cancel();
-      const p=voice=new Audio('voice-new/hello/'+(idx+1)+'-'+kind+'.mp3');
-      p.play().catch(()=>toast('صدا در دسترس نیست.'));
-      return p;
-    };
-    const hear=$('#hear');
-    if(hear)hear.onclick=()=>{
-      if(voice&&!voice.paused){voice.pause();hear.textContent='ادامهٔ توضیح';return;}
-      if(voice?.src.endsWith('-talk.mp3')&&!voice.ended)voice.play().catch(()=>{});
-      else play('talk');
-      hear.textContent='مکث';voice.onended=()=>hear.textContent='پخش دوباره';
-    };
     $$('[data-choice]',v).forEach(b=>b.onclick=()=>{
-      cancel();if(hear)hear.textContent='پخش دوباره';
+      
       if(+b.dataset.choice!==x.answer){
         b.disabled=true;
         $('#explain').textContent=x.hint+' یه بار دیگه امتحان کن.';
@@ -133,12 +114,12 @@ routes.helloPractice = async () => {
       $$('[data-choice]',v).forEach(o=>o.disabled=true);
       b.classList.remove('line');b.textContent='✓ '+b.textContent;
       $('#explain').innerHTML=bidi(x.why);$('#next').disabled=false;
-      if(hasAudio)play('why');
+      
     });
     $('#prev').onclick=()=>{if(idx>0){idx--;show();}};
     $('#next').onclick=()=>{
       if(++idx<part.length)return show();
-      cancel();
+      
       v.innerHTML=`<div class="card stack"><b>هر هفت تمرین رو انجام دادی.</b>
         <p>حالا بدون نگاه به متن، به هم‌کلاسی تازه‌ات سلام کن، اسمت رو بگو، حالش رو بپرس و خداحافظی کن.</p>
         <button id="repeat" class="btn line">دوباره تمرین می‌کنم</button>
