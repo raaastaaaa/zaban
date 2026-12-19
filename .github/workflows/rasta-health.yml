@@ -1,0 +1,86 @@
+name: Rasta account service
+on:
+  schedule:
+    - cron: '17 1,7,13,19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rasta-health.yml', 'online.js']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      monthly: ${{ steps.date.outputs.monthly }}
+    timeout-minutes: 4
+    steps:
+      - id: date
+        run: echo "monthly=$(date -u +%d)" >> "$GITHUB_OUTPUT"
+      - name: Read public app configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/online.js?ref=$GITHUB_SHA" --jq .content | base64 -d > online.js
+      - name: Check sign-in and database without sending mail or reading user data
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error
+          src = open('online.js', encoding='utf-8').read()
+          url, key = [re.search("const SB_" + name + " = '([^']+)'", src)[1] for name in ('URL','KEY')]
+          assert re.fullmatch(r'https://[a-z0-9]{20}\.supabase\.co', url)
+          assert key.startswith('sb_publishable_')
+          def read(path):
+              req=urllib.request.Request(url+path, headers={'apikey':key,'Accept':'application/json'})
+              with urllib.request.urlopen(req,timeout=12) as res:
+                  if res.status not in (200,206): raise RuntimeError('HTTP '+str(res.status))
+                  return json.load(res)
+          for attempt in range(3):
+              try:
+                  settings=read('/auth/v1/settings')
+                  if not settings['external']['email'] or settings.get('disable_signup'): raise RuntimeError('Email login or signup disabled')
+                  if read('/rest/v1/profiles?select=id&limit=0') != []: raise RuntimeError('Unexpected database result')
+                  print('Authentication settings and database reachable. Email sign-in enabled.')
+                  break
+              except (OSError,ValueError,RuntimeError,KeyError) as err:
+                  print('Attempt',attempt+1, str(err)[:160])
+                  if attempt==2: raise SystemExit('::error::Check Rasta Supabase project status and Auth settings')
+                  time.sleep(12)
+          PY
+  monthly-summary:
+    if: always() && github.event_name == 'schedule' && needs.test.outputs.monthly == '01'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Record monthly service reliability in a separate branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(date -u +%d)" == 01 ]] || exit 0
+          month=$(date -u -d 'yesterday' +%Y-%m)
+          file="$month.md"
+          gh auth setup-git
+          git init -q -b rasta-status
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code origin refs/heads/rasta-status; then
+            git fetch --depth 1 origin rasta-status
+            git checkout -q -B rasta-status FETCH_HEAD
+          fi
+          [[ ! -e "$file" ]] || exit 0
+          last=$(date -u -d 'yesterday' +%F)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/rasta-health.yml/runs?event=schedule&per_page=100&created=$month-01..$last" --jq '.workflow_runs[] | .conclusion' > /tmp/rs-checks
+          {
+            echo "# Rasta account service — $month"
+            echo
+            echo "Results of scheduled service checks, in UTC. These checks cover Auth configuration and database availability. They do not measure email delivery."
+            echo
+            sort /tmp/rs-checks | uniq -c | awk '{print "- " $2 " — " $1}'
+          } > "$file"
+          git add -- "$file"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Report Rasta account service checks for $month"
+          git push origin HEAD:refs/heads/rasta-status
