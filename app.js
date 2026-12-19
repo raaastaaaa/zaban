@@ -722,8 +722,8 @@ function viewWelcome(tab = 'in') {
   <div class="hero2"><img class="logo" src="icon-192.png" alt=""><div style="font-weight:800;font-size:15px;opacity:.9">آموزش زبان رستا</div><h2>انگلیسی را مثل یک گفتگوی واقعی یاد بگیر</h2>
   <span style="opacity:.85">معلم هوشمندی که با تو فارسی حرف می‌زند و قدم‌به‌قدم تا مکالمهٔ روان همراهت است.</span><button class="btn line sm" id="tourb" style="align-self:flex-start">امکانات برنامه را ببین ›</button></div>
   <div class="form">
-  <a href="class-01.html" class="btn wide" style="text-decoration:none">پخش کلاس اول انگلیسی · سلام و آشنایی</a>
-  <a id="guest-login" class="btn wide" href="?guest=1#home" style="text-decoration:none">ورود مهمان</a>
+  <a href="classes.html" class="btn wide" style="text-decoration:none">کلاس‌های صوتی انگلیسی و جزوه‌ها</a>
+  <a href="arabic-om.html" class="btn line wide">مکالمه‌های عربی با ترجمه و واژه‌نامه</a><a id="guest-login" class="btn wide" href="?guest=1#home" style="text-decoration:none">ورود مهمان</a>
   <span class="small muted" style="text-align:center">بدون ایمیل و رمز وارد شو. پیشرفتت فقط در همین مرورگر می‌ماند.</span><div class="tabs"><button data-t="in" class="${up ? '' : 'on'}">ورود</button><button data-t="up" class="${up ? 'on' : ''}">ثبت‌نام</button></div>
   ${up ? `<label class="f">نام<input id="nm" class="in" placeholder="مثلاً رستا" maxlength="24" autocomplete="given-name"></label>
   <label class="f">نام کاربری (حروف انگلیسی کوچک، عدد و _)<input id="un" class="in" dir="ltr" maxlength="20" autocomplete="username" placeholder="rasta_eng"></label><span class="tiny muted" id="unh"></span>

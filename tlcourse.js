@@ -80,16 +80,17 @@ routes.aru = async (id, sec) => {
   if (sec && !has[sec]) return go('aru/' + id);
   const L = tlLang(), D = tlDir();
   const omani=tlDia()[2]==='ar-OM'&&GulfLines[id];
+  const trOn=()=>L==='ar'?lsGet('zd:arabicMeanings',true):bookTr();
   const line = (x, k, who, fixed) => {
     let { t, fa } = fixed ? {t:fixed[1],fa:fixed[3]} : typeof x==='object'&&x ? {t:x.w||x.omani||x.ex||'',fa:x.meaning||x.note||x.context||''} : tlSplit(x);
-    let pr = fixed?fixed[2]:(x?.pron||x?.p||'');
+    let pr=fixed?fixed[2]:(x?.pron||x?.p||'');
     if(L==='ar'&&!fixed){
       const shape=t.match(/^(.*?)\s*«([^»]*)»\s*$/);
       if(shape){t=shape[1];pr=shape[2];}
     }
     const bm = t.match(/^(.*?)\s*\[([^\]]*[؀-ۿ][^\]]*)\]\s*$/); if (bm) { t = bm[1]; pr = bm[2]; } // تلفظ آماده داخل [ ]
     const sp = tlSpeakable(t);
-    return `<div class="bk-line" data-k="${k}"><button class="icon-btn" data-play="${esc(sp)}" aria-label="پخش">🔊</button><div class="grow"><p class="tl-t" dir="${D}" lang="${L}">${who ? `<span class="who">${esc(who)}:</span> ` : ''}${esc(t)}</p>${pr ? `<p class="pron">🗣 «${esc(pr)}»</p>` : `<p class="pron" data-pron="${esc(sp)}" hidden></p>`}${fa ? `<p class="fa-tr">${esc(fa)}</p>` : `<p class="fa-tr" data-tr="${esc(t)}" hidden></p>`}</div></div>`; };
+    return `<div class="bk-line" data-dialect="${esc(tlDia()[1])}" data-gid="${fixed?id:''}" data-gn="${fixed?Number(k.slice(1)):-1}" data-k="${k}"><button class="icon-btn" data-play="${esc(sp)}" aria-label="پخش">🔊</button><div class="grow"><p class="tl-t" dir="${D}" lang="${L}">${who ? `<span class="who">${esc(who)}:</span> ` : ''}${L==='ar'?RastaGulf.spans(t):esc(t)}</p>${pr ? `<p class="pron">🗣 «${esc(pr)}»</p>` : `<p class="pron" data-pron="${esc(sp)}" hidden></p>`}${fa ? `<p class="fa-tr${L==='ar'?' gulf-fa':''}">${esc(fa)}</p>` : `<p class="fa-tr" data-tr="${esc(t)}" hidden></p>`}</div></div>`; };
   const dlg = (x, k) => {
     const n=Number(k.slice(1)), r=omani&&omani[1][n];
     if(r&&(omani[0][n]===x||P.offline&&P.dialogue.length===omani[0].length))return line(x,k,r[0],r);
@@ -100,12 +101,12 @@ routes.aru = async (id, sec) => {
   v.innerHTML = `<div class="book-bar" role="toolbar">
     <button data-b="menu" aria-label="فهرست درس‌ها">☰<small>درس‌ها</small></button>
     <button data-b="words" aria-label="واژه‌ها"><b>${esc(TL_WCHIP[tl()] || 'W')}</b><small>واژه‌ها</small></button>
-    <button data-b="tr" class="${bookTr() ? 'on' : ''}" aria-label="ترجمه"><b>文A</b><small>ترجمه</small></button>
+    <button data-b="tr" class="${trOn() ? 'on' : ''}" aria-label="ترجمه"><b>文A</b><small>ترجمه</small></button>
     <button data-b="pron" class="${lsGet('zd:showPron', true) ? 'on' : ''}" aria-label="تلفظ فارسی"><b>🗣</b><small>تلفظ</small></button>
     <button data-b="audio" aria-label="صوت"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg><small>صوت</small></button>
     <button data-b="more" aria-label="منو">⋮<small>بیشتر</small></button></div>
   <button class="mini-play" id="mp" aria-label="پخش همه">▶</button>
-  <article class="book${bookTr() ? ' tr' : ''}" id="bk">
+  <article class="book${trOn() ? ' tr' : ''}" id="bk">
     <div class="bk-head"><span class="small muted">${esc(tlInfo().fa)} ${esc(TL_LV[A[1]]?.[0] || '')} · ${esc(A[1])} · ${esc(tlDia()[1] || '')}</span>
       ${diaSeg()}
       <h2 class="en keep-en">${esc((TL_UNITWORD[tl()] || (n => 'Unit ' + n))(i + 1))}</h2><div class="bk-title">${esc(P.title_fa || A[2])}</div><div class="fa-tr en keep-en">${esc(P.title_en || '')}</div></div>
@@ -118,7 +119,7 @@ routes.aru = async (id, sec) => {
       <a class="sec-tile" href="#flash"><span class="st-ic">🃏</span><b>فلش‌کارت</b><span class="en tiny muted">Flashcards</span></a></div>
     <button class="btn wide" id="ardone">${tlDone(id) ? '✓ این درس را تمام کرده‌ای' : '✓ این درس را یاد گرفتم'}</button>
     <div class="row" style="justify-content:space-between">${i > 0 ? `<a class="btn ghost sm" href="#aru/${esc(all[i - 1][0])}">› درس قبل</a>` : '<span></span>'}${all[i + 1] ? `<a class="btn ghost sm" href="#aru/${esc(all[i + 1][0])}">درس بعد ‹</a>` : ''}</div>` : ''}
-    ${sec === 'conv' ? `<section><div class="bk-chip">${L==='ar'?'مکالمه':'Dialogue'}</div>${L==='ar'?'<p class="tiny muted">پخش با صدای عربی دستگاه یا صدای مصنوعی آفلاین انجام می‌شه. لهجه ممکنه با گفتار عمانی فرق کنه.</p>':''}<div class="bk-lines">${P.dialogue.map((x, k) => dlg(x, 'c' + k)).join('')}</div></section>` : ''}
+    ${sec === 'conv' ? `<section><div class="bk-chip">${L==='ar'?'مکالمه':'Dialogue'}</div>${omani?`<a href="arabic-om.html#${id}" class="btn line sm">مکالمه با معنی فارسی</a><p class="small">روی هر واژه بزن تا معنی و کاربردش رو ببینی. صدای مکالمه‌ها با هوش مصنوعی ساخته شده.</p>`:''}<div class="bk-lines">${P.dialogue.map((x, k) => dlg(x, 'c' + k)).join('')}</div></section>` : ''}
     ${sec === 'words' ? `<section>${P.bank.map((g, gi) => `<div class="bk-chip">${esc(g.g || '')}</div>${(g.items || []).map((x, k) => line(x, `w${gi}-${k}`)).join('')}`).join('')}</section>` : ''}
     ${sec === 'verbs' ? `<section><div class="bk-chip en">Verbs</div>${P.verbs.map((x, k) => line(x, 'v' + k)).join('')}</section>` : ''}
     ${sec === 'sent' ? `<section><div class="bk-chip en">Sentences</div>${P.sentences.map((x, k) => line(x, 's' + k)).join('')}</section>` : ''}
@@ -138,15 +139,27 @@ routes.aru = async (id, sec) => {
     ${sec ? (() => { const ks = tiles.map(([k]) => k); const n = ks.indexOf(sec); return `<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#aru/${esc(id)}">› فهرست درس</a>${ks[n + 1] ? `<a class="btn ghost sm" href="#aru/${esc(id)}/${ks[n + 1]}">${TL_SEC[ks[n + 1]][1]} ‹</a>` : `<a class="btn ghost sm" href="#wb/${esc(id)}">📘 کتاب تمرین ‹</a>`}</div>`; })() : ''}
   </article>`;
   const bk = $('#bk', v); const mp = $('#mp', v); let run = 0;
-  const readLine = (text,b) => L==='ar' ? ArabicSpeech.speak(text,b) : say(text,'en','calm',b);
-  if(L==='ar')addEventListener('hashchange',()=>{run++;stopSpeak()},{once:true});
+  const readLine=async el=>{
+    const b=el.querySelector('[data-play]'), t=b.dataset.play;
+    if(L!=='ar')return say(t,'en','calm',b);
+    const where=omani&&(el.dataset.gid?[id,+el.dataset.gn]:RastaGulf.find(t,id));
+    if(where&&GulfAudio[where[0]]?.[where[1]]){
+      const ok=await RastaGulf.play(...where,b);return ok;
+    }
+    const voices=window.speechSynthesis?.getVoices()||[];
+    const voice=voices.find(v=>v.lang.toLowerCase().replace('_','-')===tlDia()[2].toLowerCase()&&/natural|enhanced|neural|premium/i.test(v.name));
+    if(!voice){toast('هنوز ضبط تازه برای این عبارت آماده نیست.');return false}
+    stopSpeak();
+    return new Promise(resolve=>{const u=new SpeechSynthesisUtterance(t);u.voice=voice;u.lang=voice.lang;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u)});
+  };
+  if(L==='ar')addEventListener('hashchange',()=>{run++;RastaGulf.stop();stopSpeak()},{once:true});
   const playAll = async () => { const my = ++run; const els = $$('.bk-line', v); if (!els.length) return toast('یکی از بخش‌ها را باز کن تا پشت‌سرهم پخش شود.'); mp.textContent = '⏸';
-    for (const el of els) { if (my !== run) return; $$('.reading-now', v).forEach(x => x.classList.remove('reading-now')); el.classList.add('reading-now'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if(await readLine(el.querySelector('[data-play]').dataset.play)===false&&L==='ar')break; await new Promise(r => setTimeout(r, 250)); }
+    for (const el of els) { if (my !== run) return; $$('.reading-now', v).forEach(x => x.classList.remove('reading-now')); el.classList.add('reading-now'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if(await readLine(el)===false&&L==='ar')break; await new Promise(r => setTimeout(r, 250)); }
     if (my === run) { mp.textContent = '▶'; $$('.reading-now', v).forEach(x => x.classList.remove('reading-now')); } };
-  mp.onclick = () => { if (mp.textContent === '⏸') { run++; stopSpeak(); mp.textContent = '▶'; return; } playAll(); };
+  mp.onclick = () => { if (mp.textContent === '⏸') { run++;RastaGulf.stop(); stopSpeak(); mp.textContent = '▶'; return; } playAll(); };
   v.onclick = e => {
-    const p = e.target.closest('[data-play]'); if (p) { run++; mp.textContent = '▶'; $$('.reading-now',v).forEach(x=>x.classList.remove('reading-now'));return readLine(p.dataset.play,p); }
-    const dz = e.target.closest('[data-dia]'); if (dz) { U.tlv = U.tlv || {}; U.tlv[tl()] = dz.dataset.dia; saveU(); PACKS && Object.keys(PACKS).forEach(x => delete PACKS[x]); return routes.aru(id, sec); }
+    const p = e.target.closest('[data-play]'); if (p) { run++; mp.textContent = '▶'; $$('.reading-now',v).forEach(x=>x.classList.remove('reading-now'));return readLine(p.closest('.bk-line')); }
+    const dz = e.target.closest('[data-dia]'); if (dz) { U.tlv = U.tlv || {}; U.tlv[tl()] = dz.dataset.dia; saveU(); return routes.aru(id, sec); }
     const b = e.target.closest('[data-b]'); if (!b) return; const k = b.dataset.b; $('.bk-menu')?.remove();
     if (k === 'menu') return go('tlc/' + A[1]);
     if (k === 'words') return go('aru/' + id + '/words');
@@ -155,9 +168,8 @@ routes.aru = async (id, sec) => {
     if (k === 'more') return tlMoreMenu();
     if (k === 'note') return noteSheet({ id: 'tl:' + A[0], fa: P.title_fa || A[2] });
     if (k === 'playsec') { if (!$$('.bk-line', v).length) return toast('یکی از بخش‌ها را باز کن تا پشت‌سرهم پخش شود.'); return playAll(); }
-    if (k === 'tr') { const on = !bookTr(); lsSet('zd:bookTr', on); bk.classList.toggle('tr', on); $$('[data-b="tr"]', v).forEach(x => x.classList.toggle('on', on)); return; }
+    if (k === 'tr') { const on = !trOn(); lsSet(L==='ar'?'zd:arabicMeanings':'zd:bookTr', on); bk.classList.toggle('tr', on); $$('[data-b="tr"]', v).forEach(x => x.classList.toggle('on', on)); return; }
     if (k === 'live') { U.cIdx = U.cIdx || {}; U.cIdx[tl()] = i; saveU(); return teachThis({ custom: `${tl()}:${A[0]}:${tlDia()[2]}` }, P.title_fa || A[2]); }
-    if (k === 'dl') return tlDownload(A, b);
   };
   const tlAudioSheet = () => { const bg = sheet(`<div class="stack"><b>🎧 صوت درس</b>${diaSeg()}
     <button class="btn" data-b="live">👩‍🏫 آموزش کامل درس به فارسی با معلم زنده</button>
@@ -165,42 +177,21 @@ routes.aru = async (id, sec) => {
     ${has.words ? `<button class="btn ghost" id="pw">▶ پخش همهٔ واژه‌ها</button>` : ''}
     ${sec ? `<button class="btn ghost" id="ps">▶ پخش همین بخش</button>` : ''}
     <a class="btn ghost" href="#story/${esc(id)}">🎧 داستان صوتی این درس</a>
-    <button class="btn line" id="dl">${L===`ar`?`آماده‌سازی پخش عربی آفلاین`:`⬇ دانلود همهٔ صداهای این درس برای آفلاین`}</button></div>`);
+    </div>`);
     const jump = s2 => { bg.remove(); if (sec === s2) return playAll(); go('aru/' + id + '/' + s2); setTimeout(() => $('#mp')?.click(), 1200); };
     bg.addEventListener('click', ev => { const t = ev.target; if (t === bg || t.closest('a')) return bg.remove();
-      if (t.closest('[data-dia]')) { U.tlv = U.tlv || {}; U.tlv[tl()] = t.closest('[data-dia]').dataset.dia; saveU(); Object.keys(PACKS).forEach(x => delete PACKS[x]); bg.remove(); return routes.aru(id, sec); }
+      if (t.closest('[data-dia]')) { U.tlv = U.tlv || {}; U.tlv[tl()] = t.closest('[data-dia]').dataset.dia; saveU(); bg.remove(); return routes.aru(id, sec); }
       if (t.closest('[data-b="live"]')) { bg.remove(); U.cIdx = U.cIdx || {}; U.cIdx[tl()] = i; saveU(); return teachThis({ custom: `${tl()}:${A[0]}:${tlDia()[2]}` }, P.title_fa || A[2]); }
       if (t.id === 'pc') return jump('conv'); if (t.id === 'pw') return jump('words'); if (t.id === 'ps') { bg.remove(); return playAll(); }
-      if (t.id === 'dl') return tlDownload(A, t); }); };
+    }); };
   const tlMoreMenu = () => { const m = document.createElement('div'); m.className = 'bk-menu'; m.setAttribute('role', 'menu');
-    const items = [['live', '📞 کلاس زنده با معلم (صوتی)'], ['dl', L==='ar'?'آماده‌سازی پخش عربی آفلاین':'⬇ دانلود همهٔ فایل‌های صوتی درس'], ['audio', '▶ پخش صوتی درس'], ['#story/' + id, '🎧 داستان صوتی'], ['#dict', '🔍 جستجو در دیکشنری'], ['note', '📝 یادداشت‌ها و نشانه‌ها'], ['#wb/' + id, '📘 کتاب تمرین'], ['#flash', '🃏 فلش‌کارت'], ['#leitner', '🗃️ جعبهٔ لایتنر'], ['#settings', '⚙️ تنظیمات']];
+    const items = [['live', '📞 کلاس زنده با معلم (صوتی)'], ['audio', '▶ پخش صوتی درس'], ['#story/' + id, '🎧 داستان صوتی'], ['#dict', '🔍 جستجو در دیکشنری'], ['note', '📝 یادداشت‌ها و نشانه‌ها'], ['#wb/' + id, '📘 کتاب تمرین'], ['#flash', '🃏 فلش‌کارت'], ['#leitner', '🗃️ جعبهٔ لایتنر'], ['#settings', '⚙️ تنظیمات']];
     m.innerHTML = items.map(([k, t]) => k[0] === '#' ? `<a href="${k}" role="menuitem">${t}</a>` : `<button data-b="${k}" role="menuitem">${t}</button>`).join('');
     v.appendChild(m); const close = ev => { if (!ev.target.closest('[data-b="more"]') && !m.contains(ev.target)) { m.remove(); document.removeEventListener('click', close, true); } }; setTimeout(() => document.addEventListener('click', close, true)); };
   if (sec === 'words' || sec === 'verbs') fcPickBar(v, sec); document.body.classList.toggle('nopron', !lsGet('zd:showPron', true)); tlFillPron(v); tlFillTr(v, P.title_fa || A[2]);
   $('#ardone', v) && ($('#ardone', v).onclick = () => { (U.arDone = U.arDone || {})[A[0]] = isoDay(); U.cIdx = U.cIdx || {}; U.cIdx[tl()] = Math.min(all.length - 1, i + 1); addXP(20); saveU(); toast('آفرین! برو سراغ درس بعد 🎉'); all[i + 1] ? go('aru/' + all[i + 1][0]) : go('arc'); });
   addEventListener('hashchange', () => { run++; }, { once: true });
 };
-async function tlDownload(A, b) {
-  if(tl()==='ar'){
-    try{
-      await ArabicSpeech.ready();
-      const path=OFFLINE_DIR[tlDia()[2]];
-      if(path&&'caches' in window&&navigator.serviceWorker?.controller){
-        const name=(await caches.keys()).find(k=>/^zd-v\d+$/.test(k));
-        if(name){const c=await caches.open(name);const files=['speak-ar.js','espeak-ng.data','arabic.js','lessons/'+path+'/'+A[0]+'.json'];
-          for(const f of files)if(!await c.match(f,{ignoreSearch:true}))await c.add(f);
-          return toast('درس و صدای عربی برای استفادهٔ آفلاین آماده‌ست.');}
-      }
-      return toast('پخش عربی روی همین دستگاه آماده‌ست.');
-    }catch{return toast('آماده‌سازی پخش آفلاین کامل نشد. دوباره امتحان کن.')}
-  }
-  const dir = OFFLINE_DIR[tlDia()[2]]; const ix = dir ? await fetch(`audio/${dir}/index.json`).then(r => r.json()).catch(() => null) : null; const L = ix?.[A[0]] || [];
-  const st = []; try { const S = await storyGet(A[0]); if (S) S.lines.forEach((_, n) => st.push(`audio/story/${storyAudioDir()}/${A[0]}/${n}.mp3`)); } catch { }
-  const urls = [...L.map(h => `audio/${dir}/${h}.mp3`), ...st]; if (!urls.length) return toast('صدای آفلاین این درس هنوز آماده نیست.');
-  const c = await caches.open('zd-media'); let n = 0; const lab = b.querySelector('small') || b;
-  for (const u of urls) { if (!(await c.match(u))) { try { const r = await fetch(u); if (r.ok) await c.put(u, r); } catch { return toast('اینترنت قطع شد؛ دوباره بزن.'); } } lab.textContent = `${faNum(++n)}/${faNum(urls.length)}`; }
-  lab.textContent = '✓ آفلاین'; toast('صدای این درس (و داستانش) آفلاین ذخیره شد ✓');
-}
 
 /* ───── تقویم و برنامهٔ مطالعه — برای هر زبان جدا (عربی، آلمانی، ترکی، چینی) ───── */
 const tlPlanGet = () => (U.tplan || {})[tl() + ':' + tlDia()[2]] || null;

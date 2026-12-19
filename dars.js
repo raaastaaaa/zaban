@@ -17,8 +17,8 @@ routes.dars = async (id) => {
   v.innerHTML = `<div class="stack dars">
     <div class="today stack"><b>${esc(title)}</b>
     <span>معلم هوش مصنوعی کاربرد هر عبارت رو با مثال توضیح می‌ده. می‌تونی صحبت کنی یا بنویسی.</span>
-    ${id==='hello'?'<a href="class-01.html" class="btn wide" style="text-decoration:none">پخش کلاس اول انگلیسی · سلام و آشنایی</a><a class="btn" href="#helloPractice">تمرین تعاملی سلام و آشنایی</a>':''}
-    ${WS_LINKS.topics[id]?`<a class="btn line" href="#wsTopic/${id}">واژه‌ها و عبارت‌های Word Skills این درس</a>`:''}
+    ${id==='hello'?'<a href="classes.html" class="btn wide" style="text-decoration:none">کلاس‌های صوتی انگلیسی و جزوه‌ها</a><a class="btn" href="#helloPractice">تمرین تعاملی سلام و آشنایی</a>':''}
+    ${id!=='hello'?'<a href="classes.html" class="btn wide">کلاس‌های صوتی و جزوه‌ها</a>':''}${WS_LINKS.topics[id]?`<a class="btn line" href="#wsTopic/${id}">واژه‌ها و عبارت‌های Word Skills این درس</a>`:''}
     <button class="btn" id="lesson-live">شروع کلاس زنده</button></div>
     ${(D?.chapters || []).map((ch, ci) => `<section class="card stack ds-sec" id="dc${ci}"><b>${faNum(ci + 1)}. ${esc(ch.h)}</b>${ch.seg.map((s, si) => segHTML(s, ci, si)).join('')}</section>`).join('')}</div>`;
   $('#lesson-live').onclick = () => {
