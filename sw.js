@@ -1,10 +1,10 @@
 /* زبان رستا — کار آفلاین و سرعت: پوستهٔ برنامه از حافظه باز می‌شود */
-const V = 'zd-v108';
-const SHELL = ['./', 'index.html', 'styles.css', 'wsmeta.js', 'data.js', 'app.js', 'library.js', 'dict.js', 'extras.js', 'learn.js', 'pronounce.js','words.json','leitner.js', 'news.js', 'lessons.js', 'book.js', 'audio.js', 'courses.js', 'listen.js', 'flash.js', 'workbook.js', 'story.js', 'tlcourse.js', 'dars.js', 'abc.js', 'vroom.js', 'intro.js','coach.js','teacher.js', 'live.js', 'supabase.js', 'online.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vazir-400.woff2', 'vazir-700.woff2', 'vazir-800.woff2', 'vazir-latin-400.woff2', 'vazir-latin-700.woff2', 'vazir-latin-800.woff2', 'lexend-400.woff2', 'lexend-600.woff2'];
+const V = 'zd-v109';
+const SHELL = ['./', 'index.html', 'styles.css', 'wsmeta.js', 'data.js', 'app.js', 'library.js', 'dict.js', 'extras.js', 'learn.js', 'pronounce.js','words.json','leitner.js', 'news.js', 'lessons.js', 'book.js', 'audio.js', 'courses.js', 'listen.js', 'flash.js', 'workbook.js', 'story.js', 'tlcourse.js','arabic.js','speak-ar.js','espeak-ng.data', 'dars.js', 'abc.js', 'vroom.js', 'intro.js','coach.js','teacher.js', 'live.js', 'supabase.js', 'online.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vazir-400.woff2', 'vazir-700.woff2', 'vazir-800.woff2', 'vazir-latin-400.woff2', 'vazir-latin-700.woff2', 'vazir-latin-800.woff2', 'lexend-400.woff2', 'lexend-600.woff2'];
 // نام فایل در حافظه ثابت است تا درخواست‌های صفحه‌های قبلی هم نسخهٔ تازه را بگیرند.
 const grab = async (c, u, n = 3) => {
   const login = u === 'app.js' || u === 'online.js';
-  const src = u.endsWith('.js') ? u + '?v=108' : u;
+  const src = u.endsWith('.js') ? u + '?v=109' : u;
   for (let i = 0; i < n; i++) {
     try {
       const r = await fetch(new Request(src, { cache: 'reload' }));
@@ -14,7 +14,7 @@ const grab = async (c, u, n = 3) => {
       return;
     } catch { }
   }
-  if (login || ['words.json','pronounce.js','leitner.js','dict.js'].includes(u) || u === 'intro.js' || u === 'coach.js' || u === 'teacher.js' || u === 'live.js' || u === 'book.js' || u === 'index.html' || u === './') throw new Error('Missing guest login script: ' + u);
+  if (login || ['words.json','pronounce.js','leitner.js','dict.js'].includes(u) || u === 'intro.js' || ['arabic.js','tlcourse.js'].includes(u) || u === 'coach.js' || u === 'teacher.js' || u === 'live.js' || u === 'book.js' || u === 'index.html' || u === './') throw new Error('Missing guest login script: ' + u);
 };
 // نصب نسخهٔ تازه فایل‌به‌فایل و با تکرار؛ اینترنت کند دیگر به‌روزرسانی را گیر نمی‌اندازد
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(async c => { const q = [...SHELL]; await Promise.all(Array.from({ length: 4 }, async () => { while (q.length) await grab(c, q.shift()); })); }).then(() => self.skipWaiting())); });
