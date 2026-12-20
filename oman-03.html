@@ -18,7 +18,7 @@ q('#filter').oninput=e=>{const key=e.target.value.toLowerCase().replace(/’/g,"
 q('#notes').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b){nav.children[+b.dataset.a].click();player.scrollIntoView({block:'center'})}});
 function deeplink(){const n=Number(location.hash.slice(6))-1;if(location.hash.startsWith('#part-')&&chapters[n]){select(n);player.currentTime=chapters[n].at}}
 addEventListener('hashchange',deeplink);deeplink();
-</script><script src="arabic.js?v=111"></script><script>
+</script><script src="arabic.js?v=200"></script><script>
     function readGulf(){const el=q('#board');el.innerHTML=RastaGulf.spans(el.textContent)}
     document.querySelectorAll('.phrase').forEach(p=>{p.classList.add('gl-row');const word=p.querySelector('strong'),fa=p.querySelector('b'),ex=p.querySelector('.ex');fa.className='fa-tr';word.className='tl-t';for(const el of [word,ex])el.innerHTML=RastaGulf.spans(el.textContent)});
     document.addEventListener('pointerdown',e=>{if(e.target.closest('.gulf-word'))player.pause()},true);
