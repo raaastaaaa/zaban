@@ -1,10 +1,10 @@
 /* زبان رستا — کار آفلاین و سرعت: پوستهٔ برنامه از حافظه باز می‌شود */
-const V = 'zd-v115';
+const V = 'zd-v200';
 const SHELL = ['./', 'index.html', 'styles.css', 'wsmeta.js', 'data.js', 'app.js', 'library.js', 'dict.js', 'extras.js', 'learn.js', 'pronounce.js','words.json','leitner.js', 'news.js', 'lessons.js', 'book.js', 'audio.js', 'courses.js', 'listen.js', 'flash.js', 'workbook.js', 'story.js', 'tlcourse.js','arabic.js','arabic-om.html','classes.html', 'dars.js', 'abc.js', 'vroom.js', 'intro.js','coach.js','teacher.js', 'live.js', 'supabase.js', 'online.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vazir-400.woff2', 'vazir-700.woff2', 'vazir-800.woff2', 'vazir-latin-400.woff2', 'vazir-latin-700.woff2', 'vazir-latin-800.woff2', 'lexend-400.woff2', 'lexend-600.woff2'];
 // نام فایل در حافظه ثابت است تا درخواست‌های صفحه‌های قبلی هم نسخهٔ تازه را بگیرند.
 const grab = async (c, u, n = 3) => {
   const login = u === 'app.js' || u === 'online.js';
-  const src = u.endsWith('.js') ? u + '?v=115' : u;
+  const src = u.endsWith('.js') ? u + '?v=200' : u;
   for (let i = 0; i < n; i++) {
     try {
       const r = await fetch(new Request(src, { cache: 'reload' }));
