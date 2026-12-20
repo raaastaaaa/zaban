@@ -1,3 +1,15 @@
+async function linkReleased(el,code) {
+ if(!el)return;
+ try{
+  const list=await fetch('published.json',{cache:'no-cache'}).then(r=>r.json());
+  if(!el.isConnected||!Array.isArray(list[code]))return;
+  for(const [url,name]of list[code]){
+   if(!/^(?:oman|class)-\d\d\.html$/.test(url))continue;
+   const a=document.createElement('a');a.className='btn wide';a.href=url;a.textContent='▶ کلاس صوتی و جزوه · '+name;
+   el.append(a);
+  }
+ }catch{}
+}
 /* صفحهٔ درس و کلاس زنده */
 'use strict';
 const unitSteps = routes.unit;
@@ -50,7 +62,7 @@ routes.book = async (id, sec) => {
     <div class="bk-head"><span class="small muted">${esc((COVER[u.level] || [])[2] || lv.fa || '')}</span>
       <div class="seg acc-seg" role="group" aria-label="لهجه">${[['US', '🇺🇸 لهجهٔ آمریکایی'], ['UK', '🇬🇧 لهجهٔ بریتانیایی']].map(([k, t]) => `<button data-acc="${k}" class="${acc === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <h2 class="en">Unit ${n}</h2><div class="bk-title en">${esc(u.en)}</div><div class="fa-tr">${esc(u.fa)}</div></div>
-    ${!sec ? `${u.id!=='hello'?'<a href="classes.html" class="btn wide">کلاس‌های صوتی و جزوه‌ها</a>':''}${WS_LINKS.topics[u.id]?`<a href="#wsTopic/${u.id}" class="btn line wide">واژه‌ها و عبارت‌های Word Skills این درس</a>`:''}${u.id==='hello'?'<a href="classes.html" class="btn wide" style="text-decoration:none">کلاس‌های صوتی انگلیسی و جزوه‌ها</a><a class="btn wide" href="#helloPractice" style="margin-bottom:10px">سلام و آشنایی · ۷ تمرین با مثال</a>':''}<button class="btn wide teach-cta" data-b="teach">شروع کلاس زندهٔ این درس<small>معلم هوش مصنوعی مثال می‌زنه، به جوابت گوش می‌ده و باهات تمرین می‌کنه.</small></button>
+    <div class="stack" id="released-class"></div>${!sec ? `${u.id!=='hello'?'<a href="classes.html" class="btn wide">کلاس‌های صوتی و جزوه‌ها</a>':''}${WS_LINKS.topics[u.id]?`<a href="#wsTopic/${u.id}" class="btn line wide">واژه‌ها و عبارت‌های Word Skills این درس</a>`:''}${u.id==='hello'?'<a href="classes.html" class="btn wide" style="text-decoration:none">کلاس‌های صوتی انگلیسی و جزوه‌ها</a><a class="btn wide" href="#helloPractice" style="margin-bottom:10px">سلام و آشنایی · ۷ تمرین با مثال</a>':''}<button class="btn wide teach-cta" data-b="teach">شروع کلاس زندهٔ این درس<small>معلم هوش مصنوعی مثال می‌زنه، به جوابت گوش می‌ده و باهات تمرین می‌کنه.</small></button>
     <div class="sec-grid">${Object.entries(BSEC).filter(([k]) => ({ conv: conv?.lines?.length, read: L?.reading?.en, gram: g, words: words.length, phr: (L?.phrasebook || []).length })[k]).map(([k, [ic, fa, en]], i) => `<a class="sec-tile" href="#unit/${u.id}/${k}"><span class="st-n">${faNum(i + 1)}</span><span class="st-ic">${ic}</span><b>${fa}</b><span class="en tiny muted">${en}</span></a>`).join('')}
       <a class="sec-tile" href="#unit/${u.id}/steps"><span class="st-ic">✍️</span><b>تمرین، فلش‌کارت و آزمون</b><span class="en tiny muted">Practice</span></a><a class="sec-tile" href="#dars/${u.id}"><span class="st-ic">👩‍🏫</span><b>درس‌نامه و تمرین</b><span class="en tiny muted">Study notes</span></a><a class="sec-tile" href="#story/${u.id}"><span class="st-ic">🎧</span><b>داستان صوتی</b><span class="en tiny muted">Audio story</span></a><a class="sec-tile" href="#wb/${u.id}"><span class="st-ic">📘</span><b>کتاب تمرین</b><span class="en tiny muted">Workbook</span></a></div>
     <div class="row" style="justify-content:space-between">${n > 1 ? `<a class="btn ghost sm" href="#unit/${us[n - 2].id}">› درس قبل</a>` : '<span></span>'}${us[n] && isOpen(us[n]) ? `<a class="btn ghost sm" href="#unit/${us[n].id}">درس بعد ‹</a>` : ''}</div>` : ''}
@@ -67,7 +79,7 @@ routes.book = async (id, sec) => {
       ${L.phrasebook.map(gr => `<b class="small" style="color:var(--accent);margin-top:6px">${esc(gr.group || '')}</b>${(gr.items || []).map((x, xi) => `<div class="bk-line pbi" data-k="p${esc(gr.group || '').length}-${xi}" data-reg="${esc(x.register || '')}"><button class="icon-btn" data-play="${esc(x.en)}" aria-label="پخش">${I.spk}</button><div class="grow"><p class="en"><b>${twWrap(x.en)}</b> <span class="pill ${({ formal: 'acc', informal: 'ok', slang: 'bad' })[x.register] || ''}">${({ formal: 'رسمی', neutral: 'خنثی', informal: 'خودمونی', slang: 'عامیانه' })[x.register] || ''}</span></p>${pronHTML(P, x.en)}<p class="fa-tr">${esc(x.fa || '')}</p>${x.use ? `<p class="small muted">🧭 ${esc(x.use)}</p>` : ''}${x.ex ? `<p class="en small" data-play="${esc(x.ex)}" style="cursor:pointer">“${esc(x.ex)}”</p>` : ''}</div></div>`).join('')}`).join('')}</section>` : ''}
     ${sec ? (() => { const ks = Object.keys(BSEC).filter(k => ({ conv: conv?.lines?.length, read: L?.reading?.en, gram: g, words: words.length, phr: (L?.phrasebook || []).length })[k]); const i = ks.indexOf(sec); return `<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#unit/${u.id}">› فهرست این درس</a>${ks[i + 1] ? `<a class="btn sm" href="#unit/${u.id}/${ks[i + 1]}">${BSEC[ks[i + 1]][0]} ${BSEC[ks[i + 1]][1]} ‹</a>` : `<a class="btn sm" href="#unit/${u.id}/steps">✍️ تمرین ‹</a>`}</div>`; })() : ''}
   </article>`;
-  const bk = $('#bk', v); if (sec === 'words') fcPickBar(v, 'words');
+  linkReleased($('#released-class',v),u.id);const bk = $('#bk', v); if (sec === 'words') fcPickBar(v, 'words');
   const mp = $('#mp', v); if (BGP.on) mp.textContent = '⏸';
   mp.onclick = () => { if (BGP.on) return BGP.stop();
     const its = $$('[data-k]', v).filter(el => !el.hidden).map(el => ({ k: el.dataset.k, t: el.querySelector('[data-play]')?.dataset.play })).filter(x => x.t);

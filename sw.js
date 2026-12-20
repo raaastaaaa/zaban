@@ -1,10 +1,10 @@
 /* زبان رستا — کار آفلاین و سرعت: پوستهٔ برنامه از حافظه باز می‌شود */
-const V = 'zd-v110';
+const V = 'zd-v111';
 const SHELL = ['./', 'index.html', 'styles.css', 'wsmeta.js', 'data.js', 'app.js', 'library.js', 'dict.js', 'extras.js', 'learn.js', 'pronounce.js','words.json','leitner.js', 'news.js', 'lessons.js', 'book.js', 'audio.js', 'courses.js', 'listen.js', 'flash.js', 'workbook.js', 'story.js', 'tlcourse.js','arabic.js','arabic-om.html','classes.html', 'dars.js', 'abc.js', 'vroom.js', 'intro.js','coach.js','teacher.js', 'live.js', 'supabase.js', 'online.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vazir-400.woff2', 'vazir-700.woff2', 'vazir-800.woff2', 'vazir-latin-400.woff2', 'vazir-latin-700.woff2', 'vazir-latin-800.woff2', 'lexend-400.woff2', 'lexend-600.woff2'];
 // نام فایل در حافظه ثابت است تا درخواست‌های صفحه‌های قبلی هم نسخهٔ تازه را بگیرند.
 const grab = async (c, u, n = 3) => {
   const login = u === 'app.js' || u === 'online.js';
-  const src = u.endsWith('.js') ? u + '?v=110' : u;
+  const src = u.endsWith('.js') ? u + '?v=111' : u;
   for (let i = 0; i < n; i++) {
     try {
       const r = await fetch(new Request(src, { cache: 'reload' }));
@@ -22,6 +22,7 @@ const fromV = req => caches.open(V).then(c => c.match(req, { ignoreSearch: true 
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && /^zd-v\d+$/.test(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
+  if(u.pathname.endsWith('/published.json')){e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}return r}).catch(()=>fromV(e.request)));return;}
   if (/\/(?:class-\d+|oman-\d+|classes|arabic-om)\.html$|\/(?:gulf-ar\d+|Rasta-[^/]*)\.mp3$/.test(u.pathname))return;
   if (e.request.method !== 'GET' || /\/Rasta-Class-01.*\.mp3$/i.test(u.pathname) || u.pathname.endsWith('/class-01.html') || u.pathname.endsWith('/Rasta-Greetings-US.mp3')) return;
   if (u.origin === location.origin && (e.request.mode === 'navigate' || /\.(js|css|html|webmanifest)$/.test(u.pathname))) { // کد برنامه: اول شبکه (نسخهٔ تازه)، بی‌اینترنت از حافظه

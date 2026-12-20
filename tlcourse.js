@@ -138,6 +138,7 @@ routes.aru = async (id, sec) => {
       <button class="btn wide" data-b="live">🎓 این تمرین‌ها را با معلم زنده انجام بده</button></section>` : ''}
     ${sec ? (() => { const ks = tiles.map(([k]) => k); const n = ks.indexOf(sec); return `<div class="row" style="justify-content:space-between"><a class="btn ghost sm" href="#aru/${esc(id)}">› فهرست درس</a>${ks[n + 1] ? `<a class="btn ghost sm" href="#aru/${esc(id)}/${ks[n + 1]}">${TL_SEC[ks[n + 1]][1]} ‹</a>` : `<a class="btn ghost sm" href="#wb/${esc(id)}">📘 کتاب تمرین ‹</a>`}</div>`; })() : ''}
   </article>`;
+  if(omani){const block=document.createElement('div');block.className='stack';$('#bk',v).prepend(block);linkReleased(block,id)}
   const bk = $('#bk', v); const mp = $('#mp', v); let run = 0;
   const readLine=async el=>{
     const b=el.querySelector('[data-play]'), t=b.dataset.play;
